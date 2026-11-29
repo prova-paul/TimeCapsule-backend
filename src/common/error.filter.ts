@@ -1,4 +1,5 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Logger } from '@nestjs/common';
+import * as Sentry from '@sentry/node';
 import type { Response } from 'express';
 import { ApiError } from './api-error.js';
 
@@ -25,6 +26,7 @@ export class ErrorFilter implements ExceptionFilter {
     // Log the stack without its message line: messages may hold user content (BR-04).
     const err = exception instanceof Error ? exception : new Error(String(exception));
     this.logger.error(`${err.name}\n${err.stack?.split('\n').slice(1).join('\n') ?? ''}`);
+    Sentry.captureException(err);
     res.status(500).json({ error: { code: 'INTERNAL', message: 'Something went wrong' } });
   }
 }

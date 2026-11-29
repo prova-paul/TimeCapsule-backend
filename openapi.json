@@ -21,6 +21,30 @@
           "Health"
         ]
       }
+    },
+    "/client-errors": {
+      "post": {
+        "operationId": "ClientErrorsController_report",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientErrorDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ClientErrors"
+        ]
+      }
     }
   },
   "info": {
@@ -44,6 +68,10 @@
         "required": [
           "status"
         ]
+      },
+      "ClientErrorDto": {
+        "type": "object",
+        "properties": {}
       }
     }
   }
