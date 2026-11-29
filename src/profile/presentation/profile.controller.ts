@@ -1,8 +1,9 @@
-import { Controller, Get, Req } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Req } from '@nestjs/common';
 import { ApiOkResponse, ApiProperty } from '@nestjs/swagger';
-import { ApiError } from '../../common/api-error.js';
+import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import type { AuthedRequest } from '../../common/auth.guard.js';
-import { ProfileRepository } from '../infrastructure/profile.repository.js';
+import { TimeZones } from '../../common/time-zones.js';
+import { ProfileService } from '../application/profile.service.js';
 
 export class ProfileResponse {
   @ApiProperty() fullName!: string;
@@ -11,15 +12,35 @@ export class ProfileResponse {
   @ApiProperty() remindersEnabled!: boolean;
 }
 
-@Controller('profile')
-export class ProfileController {
-  constructor(private readonly profiles: ProfileRepository) {}
+/** Only these fields are writable; email is not (spec: Editable profile). */
+export class UpdateProfileDto {
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(80) fullName?: string;
+  @IsOptional() @IsBoolean() remindersEnabled?: boolean;
+  @IsOptional() @IsString() @MaxLength(64) homeTimeZone?: string;
+}
 
-  @Get()
+@Controller()
+export class ProfileController {
+  constructor(
+    private readonly profiles: ProfileService,
+    private readonly zones: TimeZones,
+  ) {}
+
+  @Get('profile')
   @ApiOkResponse({ type: ProfileResponse })
-  async me(@Req() req: AuthedRequest): Promise<ProfileResponse> {
-    const profile = await this.profiles.find(req.userId);
-    if (!profile) throw new ApiError(401, 'SESSION_EXPIRED', 'Please log in again.');
-    return profile;
+  me(@Req() req: AuthedRequest): Promise<ProfileResponse> {
+    return this.profiles.get(req.userId);
+  }
+
+  @Patch('profile')
+  @ApiOkResponse({ type: ProfileResponse })
+  update(@Req() req: AuthedRequest, @Body() body: UpdateProfileDto): Promise<ProfileResponse> {
+    return this.profiles.update(req.userId, body);
+  }
+
+  @Get('time-zones')
+  @ApiOkResponse({ type: [String] })
+  timeZones(): Promise<string[]> {
+    return this.zones.list();
   }
 }

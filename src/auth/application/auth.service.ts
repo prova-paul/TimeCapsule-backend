@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import argon2 from 'argon2';
 import { ApiError } from '../../common/api-error.js';
 import { requireEnv } from '../../common/config.js';
+import { TimeZones } from '../../common/time-zones.js';
 import { MailSender } from '../domain/mail-sender.js';
 import { isStrongPassword } from '../domain/password-policy.js';
 import { hashToken, newToken } from '../domain/tokens.js';
@@ -23,11 +24,12 @@ export class AuthService {
     private readonly repo: AuthRepository,
     private readonly mail: MailSender,
     private readonly jwt: JwtService,
+    private readonly zones: TimeZones,
   ) {}
 
   async signUp(input: { fullName: string; email: string; password: string; timeZone: string }) {
     if (!isStrongPassword(input.password)) throw WEAK();
-    if (!(await this.repo.isKnownTimeZone(input.timeZone))) throw new ApiError(400, 'VALIDATION', 'Unknown time zone', { fields: ['timeZone'] });
+    if (!(await this.zones.isKnown(input.timeZone))) throw new ApiError(400, 'VALIDATION', 'Unknown time zone', { fields: ['timeZone'] });
 
     const email = normaliseEmail(input.email);
     const fullName = input.fullName.trim();
@@ -66,6 +68,17 @@ export class AuthService {
     if (!(await this.repo.useLink('reset', hashToken(token)))) throw LINK_EXPIRED(); // used meanwhile
     await this.repo.setPassword(link.userId, await argon2.hash(password, { type: argon2.argon2id }));
     await this.repo.revokeAllRefreshTokens(link.userId); // ADR-0007: a reset ends every session
+  }
+
+  /** ADR-0007: a password change ends every session; this device gets a fresh one. */
+  async changePassword(userId: string, currentPassword: string, newPassword: string) {
+    const user = await this.repo.findUserById(userId);
+    if (!user || !(await argon2.verify(user.passwordHash, currentPassword))) throw INVALID();
+    if (!isStrongPassword(newPassword)) throw WEAK();
+    if (currentPassword === newPassword) throw new ApiError(400, 'SAME_PASSWORD', 'Choose a password different from your current one.');
+    await this.repo.setPassword(userId, await argon2.hash(newPassword, { type: argon2.argon2id }));
+    await this.repo.revokeAllRefreshTokens(userId);
+    return this.issue(userId);
   }
 
   /** Returns a new access token and refresh token. */

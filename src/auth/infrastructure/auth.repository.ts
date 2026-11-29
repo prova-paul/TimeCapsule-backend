@@ -9,9 +9,9 @@ type LinkKind = 'verify' | 'reset';
 export class AuthRepository {
   constructor(@Inject(DB) private readonly db: Database) {}
 
-  async isKnownTimeZone(zone: string) {
-    const { rows } = await this.db.execute(sql`select 1 from pg_timezone_names where name = ${zone}`);
-    return rows.length > 0;
+  async findUserById(id: string) {
+    const [user] = await this.db.select().from(users).where(eq(users.id, id));
+    return user;
   }
 
   async findUserByEmail(email: string) {

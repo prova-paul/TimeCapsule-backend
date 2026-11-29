@@ -2,7 +2,7 @@ import { Body, Controller, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/c
 import { ApiNoContentResponse, ApiOkResponse, ApiProperty } from '@nestjs/swagger';
 import type { CookieOptions, Request, Response } from 'express';
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
-import { Public } from '../../common/auth.guard.js';
+import { type AuthedRequest, Private, Public } from '../../common/auth.guard.js';
 import { AuthThrottlerGuard } from '../../common/throttle.js';
 import { AuthService } from '../application/auth.service.js';
 
@@ -29,6 +29,11 @@ export class EmailDto {
 export class ResetDto {
   @IsString() @MaxLength(100) token!: string;
   @IsString() @MaxLength(128) password!: string;
+}
+
+export class ChangePasswordDto {
+  @IsString() @MaxLength(128) currentPassword!: string;
+  @IsString() @MaxLength(128) newPassword!: string;
 }
 
 export class AccessTokenResponse {
@@ -86,6 +91,16 @@ export class AuthController {
   @ApiOkResponse({ type: AccessTokenResponse })
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<AccessTokenResponse> {
     const { accessToken, refreshToken } = await this.auth.refresh(req.cookies?.[COOKIE]);
+    res.cookie(COOKIE, refreshToken, { ...cookieOptions, maxAge: 30 * 24 * 3600 * 1000 });
+    return { accessToken };
+  }
+
+  @Post('password')
+  @Private()
+  @HttpCode(200)
+  @ApiOkResponse({ type: AccessTokenResponse })
+  async changePassword(@Req() req: AuthedRequest, @Body() body: ChangePasswordDto, @Res({ passthrough: true }) res: Response): Promise<AccessTokenResponse> {
+    const { accessToken, refreshToken } = await this.auth.changePassword(req.userId, body.currentPassword, body.newPassword);
     res.cookie(COOKIE, refreshToken, { ...cookieOptions, maxAge: 30 * 24 * 3600 * 1000 });
     return { accessToken };
   }

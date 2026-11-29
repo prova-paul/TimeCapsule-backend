@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { DB, type Database } from '../../common/database.js';
 import { profiles, users } from '../../common/schema.js';
+
+export type ProfilePatch = Partial<{ fullName: string; remindersEnabled: boolean; homeTimeZone: string }>;
 
 @Injectable()
 export class ProfileRepository {
@@ -19,5 +21,9 @@ export class ProfileRepository {
       .innerJoin(users, eq(users.id, profiles.id))
       .where(eq(profiles.id, userId));
     return row;
+  }
+
+  async update(userId: string, patch: ProfilePatch) {
+    await this.db.update(profiles).set({ ...patch, updatedAt: sql`now()` }).where(eq(profiles.id, userId));
   }
 }

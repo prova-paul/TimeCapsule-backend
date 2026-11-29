@@ -7,6 +7,8 @@ import { ApiError } from './api-error.js';
 const PUBLIC = 'public';
 /** Routes open without a session: sign-up, login, verify, reset, health (ADR-0009). */
 export const Public = () => SetMetadata(PUBLIC, true);
+/** Re-protects one route inside a @Public() controller. */
+export const Private = () => SetMetadata(PUBLIC, false);
 
 export interface AuthedRequest extends Request {
   userId: string;
