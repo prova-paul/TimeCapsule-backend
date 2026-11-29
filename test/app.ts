@@ -20,9 +20,16 @@ export class FakeMail extends MailSender {
 
 /** In-memory R2 stand-in. */
 export class FakeStorage extends FileStorage {
-  objects = new Map<string, { body: Buffer; contentType: string }>();
+  objects = new Map<string, { body: Buffer; contentType: string; lastModified: Date }>();
   async put(key: string, body: Buffer, contentType: string) {
-    this.objects.set(key, { body, contentType });
+    this.objects.set(key, { body, contentType, lastModified: new Date() });
+  }
+  async list(prefix: string) {
+    return [...this.objects].filter(([k]) => k.startsWith(prefix)).map(([key, o]) => ({ key, lastModified: o.lastModified }));
+  }
+  /** Makes every object look [hours] old. */
+  age(hours: number) {
+    for (const o of this.objects.values()) o.lastModified = new Date(Date.now() - hours * 3600_000);
   }
   async delete(key: string) {
     this.objects.delete(key);

@@ -7,6 +7,7 @@ async function main() {
   // Placeholders: generating the document connects to nothing and sends nothing.
   process.env.DATABASE_URL ??= 'postgres://unused';
   process.env.JWT_SECRET ??= 'unused';
+  process.env.JOBS_ENABLED = 'false';
   process.env.SMTP_URL ??= 'smtp://unused';
   process.env.MAIL_FROM ??= 'unused@example.com';
   for (const k of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET']) process.env[k] ??= 'unused';

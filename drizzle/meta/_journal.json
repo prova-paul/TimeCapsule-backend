@@ -57,6 +57,13 @@
       "when": 1795994127629,
       "tag": "0007_photos_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795994583802,
+      "tag": "0008_job_runs",
+      "breakpoints": true
     }
   ]
 }

@@ -15,7 +15,7 @@ export { DB, type Database } from './db-token.js';
     { provide: DB, inject: [Pool], useFactory: (pool: Pool) => drizzle(pool) },
     TimeZones,
   ],
-  exports: [DB, TimeZones],
+  exports: [DB, Pool, TimeZones],
 })
 export class DatabaseModule implements OnApplicationShutdown {
   constructor(private readonly pool: Pool) {}

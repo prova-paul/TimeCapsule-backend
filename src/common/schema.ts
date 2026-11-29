@@ -152,3 +152,16 @@ export const photos = pgTable(
     index('photos_capsule_id_idx').on(t.capsuleId),
   ],
 );
+
+/** One row per scheduled-job run; `health` reads the last success per job. No content, ever. */
+export const jobRuns = pgTable(
+  'job_runs',
+  {
+    id: id(),
+    jobName: text('job_name').notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    succeeded: boolean('succeeded'),
+  },
+  (t) => [index('job_runs_job_name_finished_at_idx').on(t.jobName, t.finishedAt)],
+);
