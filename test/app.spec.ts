@@ -4,8 +4,10 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { createApp } from '../src/app.js';
 import { ApiError } from '../src/common/api-error.js';
+import { Public } from '../src/common/auth.guard.js';
 
 // Test-only routes that throw, to drive the global error filter.
+@Public()
 @Controller('test-errors')
 class ThrowingController {
   @Get('crash')

@@ -1,6 +1,7 @@
 import { Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { ApiNoContentResponse } from '@nestjs/swagger';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerGuard } from '@nestjs/throttler';
+import { Public } from '../../common/auth.guard.js';
 import * as Sentry from '@sentry/node';
 import { IsString, MaxLength } from 'class-validator';
 
@@ -11,11 +12,11 @@ export class ClientErrorDto {
 
 /** The web app reports here so its CSP never needs the Sentry host. Public: errors happen before login. */
 @Controller('client-errors')
+@Public()
 @UseGuards(ThrottlerGuard)
 export class ClientErrorsController {
   @Post()
   @HttpCode(204)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiNoContentResponse()
   report(@Body() body: ClientErrorDto) {
     Sentry.captureEvent({

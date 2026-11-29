@@ -1,7 +1,26 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtModule } from '@nestjs/jwt';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AuthModule } from './auth/auth.module.js';
+import { AuthGuard } from './common/auth.guard.js';
+import { requireEnv } from './common/config.js';
 import { DatabaseModule } from './common/database.js';
 import { HealthModule } from './health/health.module.js';
+import { ProfileModule } from './profile/profile.module.js';
 import { ReportingModule } from './reporting/reporting.module.js';
 
-@Module({ imports: [DatabaseModule, HealthModule, ReportingModule] })
+@Module({
+  imports: [
+    DatabaseModule,
+    JwtModule.registerAsync({ global: true, useFactory: () => ({ secret: requireEnv('JWT_SECRET'), signOptions: { expiresIn: '15m' } }) }),
+    // Per IP, per route, per minute; read per request so ops can tune it without a deploy.
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: () => Number(process.env.RATE_LIMIT ?? 10) }]),
+    HealthModule,
+    ReportingModule,
+    AuthModule,
+    ProfileModule,
+  ],
+  providers: [{ provide: APP_GUARD, useClass: AuthGuard }],
+})
 export class AppModule {}

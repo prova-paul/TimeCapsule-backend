@@ -4,5 +4,8 @@ import { defineConfig } from 'vitest/config';
 // SWC keeps decorator metadata, which Nest's injection needs.
 export default defineConfig({
   plugins: [swc.vite()],
-  test: { include: ['test/**/*.spec.ts'], fileParallelism: false },
+  test: { include: ['test/**/*.spec.ts'], fileParallelism: false, globalSetup: ['test/global-setup.ts'],
+    // Test-only values; real ones come from the environment.
+    env: { JWT_SECRET: 'test-secret', APP_URL: 'http://localhost:8788', CORS_ORIGINS: 'http://localhost:8788', RATE_LIMIT: '1000', SMTP_URL: 'smtp://localhost:1025', MAIL_FROM: 'TimeCapsule <no-reply@localhost>' },
+  },
 });

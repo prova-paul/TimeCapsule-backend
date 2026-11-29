@@ -1,6 +1,7 @@
 import { Controller, Get, Inject } from '@nestjs/common';
 import { ApiOkResponse, ApiProperty } from '@nestjs/swagger';
 import { sql } from 'drizzle-orm';
+import { Public } from '../../common/auth.guard.js';
 import { DB, type Database } from '../../common/database.js';
 
 class HealthResponse {
@@ -8,6 +9,7 @@ class HealthResponse {
   status!: string;
 }
 
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(@Inject(DB) private readonly db: Database) {}
