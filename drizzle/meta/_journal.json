@@ -29,6 +29,20 @@
       "when": 1795993085099,
       "tag": "0003_capsule_recipients",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795993617730,
+      "tag": "0004_seal_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795993618684,
+      "tag": "0005_immutability_triggers",
+      "breakpoints": true
     }
   ]
 }

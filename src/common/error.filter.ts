@@ -6,6 +6,13 @@ import { ApiError } from './api-error.js';
 // Check constraints are named ck_<table>__<column>__<rule>; the API field is the column in camelCase.
 const FIELD_ALIASES: Record<string, string> = { 'messages.body': 'message' };
 
+/** Codes the database raises itself (immutability triggers). */
+function databaseCode(exception: unknown): string | undefined {
+  for (let e = exception as { code?: string; message?: string; cause?: unknown } | undefined; e; e = e.cause as typeof e) {
+    if (e.code === 'P0001' && e.message === 'NOT_DRAFT') return e.message;
+  }
+}
+
 function checkViolationField(exception: unknown): string | undefined {
   for (let e = exception as { code?: string; constraint?: string; cause?: unknown } | undefined; e; e = e.cause as typeof e) {
     const m = e.code === '23514' ? e.constraint?.match(/^ck_([a-z_]+)__([a-z_]+)__/) : null;
@@ -24,6 +31,11 @@ export class ErrorFilter implements ExceptionFilter {
     if (exception instanceof ApiError) {
       const { code, message, details } = exception;
       res.status(exception.getStatus()).json({ error: { code, message, ...(details !== undefined && { details }) } });
+      return;
+    }
+
+    if (databaseCode(exception) === 'NOT_DRAFT') {
+      res.status(409).json({ error: { code: 'NOT_DRAFT', message: "This capsule is already sealed and can't be changed." } });
       return;
     }
 

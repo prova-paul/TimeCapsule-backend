@@ -494,6 +494,36 @@
         ]
       }
     },
+    "/capsules/{id}/seal": {
+      "post": {
+        "operationId": "CapsulesController_seal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SealResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Capsules"
+        ]
+      }
+    },
     "/capsules/{id}/cover": {
       "put": {
         "operationId": "CapsulesController_setCover",
@@ -688,6 +718,18 @@
             "nullable": true,
             "format": "date"
           },
+          "unlockAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "capsuleTimeZone": {
+            "type": "object",
+            "nullable": true
+          },
+          "sealedAt": {
+            "type": "object",
+            "nullable": true
+          },
           "message": {
             "type": "object",
             "nullable": true
@@ -725,6 +767,25 @@
       "RecipientDto": {
         "type": "object",
         "properties": {}
+      },
+      "SealResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "sealed"
+            ]
+          },
+          "unlockAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "unlockAt"
+        ]
       }
     }
   }

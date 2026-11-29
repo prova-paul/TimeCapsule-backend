@@ -68,7 +68,11 @@ describe('Draft cover image', () => {
 
   it('only the Owner, only while Draft', async () => {
     expect((await upload(sam, PNG)).body.error.code).toBe('CAPSULE_NOT_FOUND');
-    await query(`update capsules set status = 'sealed' where id = $1`, [id]);
+    await query(
+      `update capsules set status = 'sealed', category = 'personal', cover_path = 'x', opening_date = current_date + 1,
+         unlock_at = now() + interval '1 day', capsule_time_zone = 'UTC', sealed_at = now() where id = $1`,
+      [id],
+    );
     expect((await upload(rina, PNG)).body.error.code).toBe('NOT_DRAFT');
     expect(storage.objects.size).toBe(0);
   });

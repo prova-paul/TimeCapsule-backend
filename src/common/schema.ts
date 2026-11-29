@@ -83,6 +83,12 @@ export const capsules = pgTable(
     check('ck_capsules__title__length', sql`char_length(${t.title}) <= 80`),
     check('ck_capsules__custom_label__length', sql`char_length(${t.customLabel}) <= 30`),
     check('ck_capsules__custom_label__only_other', sql`${t.customLabel} is null or ${t.category} = 'other'`),
+    // TPRD §5 seal check: a Sealed row is complete.
+    check(
+      'ck_capsules__status__sealed_complete',
+      sql`${t.status} = 'draft' or (${t.title} is not null and ${t.category} is not null and ${t.coverPath} is not null and ${t.openingDate} is not null
+        and ${t.unlockAt} is not null and ${t.capsuleTimeZone} is not null and ${t.sealedAt} is not null and (${t.category} <> 'other' or ${t.customLabel} is not null))`,
+    ),
     index('capsules_owner_id_idx').on(t.ownerId),
     index('capsules_status_unlock_at_idx').on(t.status, t.unlockAt),
   ],

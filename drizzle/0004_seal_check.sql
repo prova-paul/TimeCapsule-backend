@@ -1,0 +1,2 @@
+ALTER TABLE "capsules" ADD CONSTRAINT "ck_capsules__status__sealed_complete" CHECK ("capsules"."status" = 'draft' or ("capsules"."title" is not null and "capsules"."category" is not null and "capsules"."cover_path" is not null and "capsules"."opening_date" is not null
+        and "capsules"."unlock_at" is not null and "capsules"."capsule_time_zone" is not null and "capsules"."sealed_at" is not null and ("capsules"."category" <> 'other' or "capsules"."custom_label" is not null)));

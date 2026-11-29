@@ -43,11 +43,19 @@ export class CapsuleResponse {
   @ApiPropertyOptional({ enum: CATEGORIES, nullable: true }) category!: string | null;
   @ApiPropertyOptional({ nullable: true }) customLabel!: string | null;
   @ApiPropertyOptional({ nullable: true, format: 'date' }) openingDate!: string | null;
+  @ApiPropertyOptional({ nullable: true }) unlockAt!: Date | null;
+  @ApiPropertyOptional({ nullable: true }) capsuleTimeZone!: string | null;
+  @ApiPropertyOptional({ nullable: true }) sealedAt!: Date | null;
   @ApiPropertyOptional({ nullable: true }) message!: string | null;
   @ApiPropertyOptional({ nullable: true, description: '1-hour pre-signed URL' }) coverUrl!: string | null;
   @ApiPropertyOptional({ type: RecipientResponse, nullable: true }) recipient!: RecipientResponse | null;
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;
+}
+
+export class SealResponse {
+  @ApiProperty({ enum: ['sealed'] }) status!: string;
+  @ApiProperty() unlockAt!: Date;
 }
 
 const split = ({ message, ...fields }: DraftDto) => [fields, message] as const;
@@ -79,6 +87,13 @@ export class CapsulesController {
   @ApiOkResponse({ type: CapsuleResponse })
   setRecipient(@Req() req: AuthedRequest, @Param('id') id: string, @Body() body: RecipientDto): Promise<CapsuleResponse> {
     return this.capsules.setRecipient(id, req.userId, body);
+  }
+
+  @Post(':id/seal')
+  @HttpCode(200)
+  @ApiOkResponse({ type: SealResponse })
+  seal(@Req() req: AuthedRequest, @Param('id') id: string): Promise<SealResponse> {
+    return this.capsules.seal(id, req.userId);
   }
 
   @Put(':id/cover')

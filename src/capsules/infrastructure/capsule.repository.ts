@@ -11,6 +11,9 @@ const columns = {
   category: capsules.category,
   customLabel: capsules.customLabel,
   openingDate: capsules.openingDate,
+  unlockAt: capsules.unlockAt,
+  capsuleTimeZone: capsules.capsuleTimeZone,
+  sealedAt: capsules.sealedAt,
   coverPath: capsules.coverPath,
   recipientName: capsuleRecipients.recipientName,
   recipientEmail: capsuleRecipients.recipientEmail,
@@ -68,6 +71,46 @@ export class CapsuleRepository {
 
   async setCover(tx: Tx, id: string, coverPath: string) {
     await tx.update(capsules).set({ coverPath, updatedAt: sql`now()` }).where(eq(capsules.id, id));
+  }
+
+  /** Everything seal needs, read inside the locked transaction. */
+  async sealFacts(tx: Tx, id: string, ownerId: string) {
+    const { rows } = await tx.execute<{
+      title: string | null; category: string | null; custom_label: string | null; cover_path: string | null; opening_date: string | null;
+      has_message: boolean; has_recipient: boolean; is_self: boolean | null; recipient_email: string | null;
+      owner_email: string; home_time_zone: string; date_ok: boolean | null;
+    }>(sql`
+      select c.title, c.category, c.custom_label, c.cover_path, c.opening_date,
+             exists (select 1 from messages m where m.capsule_id = c.id and btrim(m.body) <> '') as has_message,
+             r.capsule_id is not null as has_recipient, r.is_self, r.recipient_email,
+             u.email as owner_email, p.home_time_zone,
+             -- Opening Date: today + 1 day to today + 10 years, "today" in the Owner's Home Time Zone (TPRD §7.5).
+             c.opening_date between (now() at time zone p.home_time_zone)::date + 1
+                                and ((now() at time zone p.home_time_zone)::date + interval '10 years')::date as date_ok
+      from capsules c
+      join profiles p on p.id = c.owner_id
+      join users u on u.id = c.owner_id
+      left join capsule_recipients r on r.capsule_id = c.id
+      where c.id = ${id} and c.owner_id = ${ownerId}`);
+    return rows[0];
+  }
+
+  /** Freezes the zone, computes the Unlock Moment (local midnight) and links a known Recipient. */
+  async seal(tx: Tx, id: string, ownerId: string) {
+    const { rows } = await tx.execute<{ status: string; unlock_at: Date }>(sql`
+      update capsules c set status = 'sealed', sealed_at = now(), capsule_time_zone = p.home_time_zone,
+             unlock_at = c.opening_date::timestamp at time zone p.home_time_zone, updated_at = now()
+      from profiles p where p.id = c.owner_id and c.id = ${id}
+      returning c.status, c.unlock_at`);
+    // Self-addressed links the Owner; otherwise an account already verified with that email (TPRD §6.2).
+    await tx.execute(sql`
+      update capsule_recipients r set recipient_user_id = coalesce(
+               case when r.is_self then ${ownerId}::uuid end,
+               (select u.id from users u where u.email = r.recipient_email and u.email_verified_at is not null)),
+             linked_at = now()
+      where r.capsule_id = ${id}
+        and (r.is_self or exists (select 1 from users u where u.email = r.recipient_email and u.email_verified_at is not null))`);
+    return rows[0];
   }
 
   async owner(ownerId: string) {

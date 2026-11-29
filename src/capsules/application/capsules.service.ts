@@ -64,6 +64,32 @@ export class CapsulesService {
     return this.get(id, ownerId);
   }
 
+  /** One locked transaction: Owner + Draft, completeness, own email, date, then seal and link (TPRD §7.2). */
+  async seal(id: string, ownerId: string) {
+    let sealed: { status: string; unlock_at: Date } | undefined;
+    await this.lockedDraft(id, ownerId, async (tx) => {
+      const f = (await this.capsules.sealFacts(tx, id, ownerId))!;
+      const missing = [
+        !f.title?.trim() && 'title',
+        !f.has_message && 'message',
+        !f.category && 'category',
+        f.category === 'other' && !f.custom_label?.trim() && 'customLabel',
+        !f.cover_path && 'cover',
+        !f.has_recipient && 'recipient',
+        !f.opening_date && 'openingDate',
+      ].filter((x): x is string => !!x).sort();
+      if (missing.length) throw new ApiError(400, 'MISSING_FIELDS', 'Fill in the missing fields', { fields: missing });
+      if (!f.is_self && f.recipient_email === f.owner_email) {
+        throw new ApiError(400, 'RECIPIENT_IS_OWNER', "That's your own email. Choose 'Myself' instead.", { fields: ['recipientEmail'] });
+      }
+      if (!f.date_ok) {
+        throw new ApiError(400, 'INVALID_OPENING_DATE', 'Choose a date from tomorrow up to 10 years ahead.', { fields: ['openingDate'] });
+      }
+      sealed = await this.capsules.seal(tx, id, ownerId);
+    });
+    return { status: sealed!.status, unlockAt: sealed!.unlock_at };
+  }
+
   async clearRecipient(id: string, ownerId: string) {
     await this.lockedDraft(id, ownerId, (tx) => this.capsules.clearRecipient(tx, id));
   }
