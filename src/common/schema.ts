@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, index, integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, date, index, integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // Schema contract: TPRD §5. Check constraints are named ck_<table>__<column>__<rule> (ADR-0010).
 
@@ -164,4 +164,20 @@ export const jobRuns = pgTable(
     succeeded: boolean('succeeded'),
   },
   (t) => [index('job_runs_job_name_finished_at_idx').on(t.jobName, t.finishedAt)],
+);
+
+export const messageTone = pgEnum('message_tone', ['emotional', 'motivational', 'friendly', 'inspirational']);
+export const aiUsageStatus = pgEnum('ai_usage_status', ['reserved', 'used', 'released']);
+
+/** Daily AI Allowance ledger. Never stores the description or the generated text. */
+export const aiUsage = pgTable(
+  'ai_usage',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    userId: uuid('user_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+    tone: messageTone('tone').notNull(),
+    status: aiUsageStatus('status').notNull().default('reserved'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('ai_usage_user_id_created_at_idx').on(t.userId, t.createdAt)],
 );

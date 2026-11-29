@@ -14,6 +14,7 @@
 | #13 Avatar upload and sharing rule | Built | 5 added: stored at `avatars/{user_id}/` + read by self, GIF refused, Stranger 404, Linked pair both ways, Draft grants nothing (proved by breaking the rule once) | `PUT /profile/avatar`, `GET /users/:id/avatar` (1-hour URL only for self or the two sides of a non-draft linked Capsule), `avatarUrl` on the profile |
 | #20 Add Photos to a Draft | Built | 6 added: stored privately with caller as uploader + listed with URL, server re-checks type and size, Owner + Draft only, 31st rejected and object deleted (API and trigger), two tabs race for the last slot (one wins, loser's object deleted), captions/description limits and Owner only | `photos` table (named checks, RESTRICT uploader), `photos_limit` trigger (locks the Capsule, Draft only, ≤ 30), `POST /capsules/:id/photos`, `PATCH .../photos/:photoId`, Draft response lists photos with 1-hour URLs |
 | #22 Daily orphan-file cleanup | Built | 6 added: replaced cover removed after 25 h, deleted Draft files removed while referenced Photos/avatars stay, files < 24 h kept, run recorded in `job_runs`, second instance skips under the advisory lock, no user route | `job_runs` table, `JobRunner` (session advisory lock, run record, Sentry on failure), `@nestjs/schedule` daily 03:00, `FileStorage.list` (R2 paginated); scheduling off in tests (`JOBS_ENABLED=false`) |
+| #23 AI Message Assistant | Built; model not chosen (O-2) | 11 added: text + remainingToday with no text stored, description too long / bad tone → VALIDATION with no call, no JWT → 401 with no call, only the four inputs sent and the Message untouched, `aiAssisted` set on save, 21st → AI_LIMIT_REACHED, 5 parallel with 19 used → one succeeds, reservations wait on the per-user lock (proved by removing it), timeout 504 / error 502 both released, yesterday not counted, no reserve/finish route | `ai_usage` table, `POST /ai/generate` (reserve under `pg_advisory_xact_lock`, OpenAI port with 20 s abort, used/released), logs only user, tone, latency, status |
 
 ## Pending
 - #1: first staging deploy after the human steps below.
@@ -21,6 +22,7 @@
 
 ## Blockers
 - R2: create the bucket and an API token; set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` in Render; run `npm run r2:cors` once per environment with `CORS_ORIGINS` set (human step).
+- OpenAI: set `OPENAI_API_KEY` and `OPENAI_MODEL` in Render once O-2 picks the model (human step).
 - Sentry: create the project; set `SENTRY_DSN` and `SENTRY_ENVIRONMENT` in Render (human step).
 - Staging secrets for #6: Render env `JWT_SECRET`, `APP_URL`, `SMTP_URL` (Resend SMTP), `MAIL_FROM`; GitHub `staging` secrets `DATABASE_URL` (session pooler, `sslrootcert=/tmp/supabase-ca.crt`) and `SUPABASE_CA_CERT` for the migrate step (human step).
 - Staging needs (human steps): a Supabase project (Data API off, auto-expose off, SSL enforced, root cert downloaded); a Render Docker service (root `backend/`, auto-deploy off) with env `DATABASE_URL` (session pooler, see `.env.example`), `CORS_ORIGINS` and the cert as secret file `supabase-ca.crt`; the API domain; GitHub secret `RENDER_DEPLOY_HOOK_URL`.

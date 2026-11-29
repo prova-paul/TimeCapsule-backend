@@ -5,6 +5,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.js';
 import { MailSender } from '../src/auth/domain/mail-sender.js';
 import { FileStorage } from '../src/common/storage/file-storage.js';
+import { AiTimeoutError, MessageGenerator, type GenerationInput } from '../src/ai/domain/message-generator.js';
 
 /** Captures account emails instead of sending them (fake at the boundary). */
 export class FakeMail extends MailSender {
@@ -39,18 +40,35 @@ export class FakeStorage extends FileStorage {
   }
 }
 
+/** Stands in for OpenAI; records exactly what it was sent. */
+export class FakeGenerator extends MessageGenerator {
+  calls: GenerationInput[] = [];
+  fail: 'error' | 'timeout' | undefined;
+  delayMs = 0;
+  async generate(input: GenerationInput) {
+    this.calls.push(input);
+    if (this.delayMs) await new Promise((r) => setTimeout(r, this.delayMs));
+    if (this.fail === 'timeout') throw new AiTimeoutError();
+    if (this.fail === 'error') throw new Error('upstream 500');
+    return `A ${input.tone} message`;
+  }
+}
+
 export async function buildApp() {
   const mail = new FakeMail();
   const storage = new FakeStorage();
+  const generator = new FakeGenerator();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(MailSender)
     .useValue(mail)
     .overrideProvider(FileStorage)
     .useValue(storage)
+    .overrideProvider(MessageGenerator)
+    .useValue(generator)
     .compile();
   const app = configureApp(moduleRef.createNestApplication());
   await app.init();
-  return { app, mail, storage };
+  return { app, mail, storage, generator };
 }
 
 /** Signs up, verifies and logs in; returns a request helper that carries the access token. */

@@ -41,10 +41,10 @@ export class CapsuleRepository {
     return row;
   }
 
-  async create(ownerId: string, fields: DraftFields, message: string | undefined) {
+  async create(ownerId: string, fields: DraftFields, message: string | undefined, aiAssisted?: boolean) {
     return this.db.transaction(async (tx) => {
       const [{ id }] = await tx.insert(capsules).values({ ...fields, ownerId }).returning({ id: capsules.id });
-      if (message !== undefined) await tx.insert(messages).values({ capsuleId: id, authorId: ownerId, body: message });
+      if (message !== undefined) await tx.insert(messages).values({ capsuleId: id, authorId: ownerId, body: message, aiAssisted: !!aiAssisted });
       return id;
     });
   }
@@ -61,12 +61,13 @@ export class CapsuleRepository {
     });
   }
 
-  async updateDraft(tx: Tx, id: string, ownerId: string, fields: DraftFields, message: string | undefined) {
+  async updateDraft(tx: Tx, id: string, ownerId: string, fields: DraftFields, message: string | undefined, aiAssisted?: boolean) {
     if (Object.keys(fields).length) await tx.update(capsules).set({ ...fields, updatedAt: sql`now()` }).where(eq(capsules.id, id));
     if (message === undefined) return;
     const [existing] = await tx.select({ id: messages.id }).from(messages).where(eq(messages.capsuleId, id)).orderBy(asc(messages.createdAt)).limit(1);
-    if (existing) await tx.update(messages).set({ body: message, updatedAt: sql`now()` }).where(eq(messages.id, existing.id));
-    else await tx.insert(messages).values({ capsuleId: id, authorId: ownerId, body: message });
+    const assisted = aiAssisted ? { aiAssisted: true } : {};
+    if (existing) await tx.update(messages).set({ body: message, updatedAt: sql`now()`, ...assisted }).where(eq(messages.id, existing.id));
+    else await tx.insert(messages).values({ capsuleId: id, authorId: ownerId, body: message, ...assisted });
   }
 
   async setCover(tx: Tx, id: string, coverPath: string) {

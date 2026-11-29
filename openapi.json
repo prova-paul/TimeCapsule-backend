@@ -736,6 +736,37 @@
           "Photos"
         ]
       }
+    },
+    "/ai/generate": {
+      "post": {
+        "operationId": "AiController_generate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerateResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Ai"
+        ]
+      }
     }
   },
   "info": {
@@ -1023,6 +1054,25 @@
       "PhotoTextDto": {
         "type": "object",
         "properties": {}
+      },
+      "GenerateDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "GenerateResponse": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "remainingToday": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "text",
+          "remainingToday"
+        ]
       }
     }
   }

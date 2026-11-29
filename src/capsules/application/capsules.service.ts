@@ -29,8 +29,8 @@ export class CapsulesService {
     };
   }
 
-  async create(ownerId: string, fields: DraftFields, message?: string) {
-    return this.get(await this.capsules.create(ownerId, fields, message), ownerId);
+  async create(ownerId: string, fields: DraftFields, message?: string, aiAssisted?: boolean) {
+    return this.get(await this.capsules.create(ownerId, fields, message, aiAssisted), ownerId);
   }
 
   async get(id: string, userId: string) {
@@ -97,8 +97,8 @@ export class CapsulesService {
     await this.lockedDraft(id, ownerId, (tx) => this.capsules.clearRecipient(tx, id));
   }
 
-  async update(id: string, ownerId: string, fields: DraftFields, message?: string) {
-    await this.lockedDraft(id, ownerId, (tx) => this.capsules.updateDraft(tx, id, ownerId, fields, message));
+  async update(id: string, ownerId: string, fields: DraftFields, message?: string, aiAssisted?: boolean) {
+    await this.lockedDraft(id, ownerId, (tx) => this.capsules.updateDraft(tx, id, ownerId, fields, message, aiAssisted));
     return this.get(id, ownerId);
   }
 

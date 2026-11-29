@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { AiModule } from './ai/ai.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CapsulesModule } from './capsules/capsules.module.js';
 import { AuthGuard } from './common/auth.guard.js';
@@ -28,6 +29,7 @@ import { ReportingModule } from './reporting/reporting.module.js';
     ProfileModule,
     CapsulesModule,
     PhotosModule,
+    AiModule,
     JobsModule,
     // Jobs run in-process; tests call them directly instead (JOBS_ENABLED=false).
     ...(process.env.JOBS_ENABLED === 'false' ? [] : [ScheduleModule.forRoot()]),

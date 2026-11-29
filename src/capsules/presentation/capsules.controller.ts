@@ -15,6 +15,8 @@ export class DraftDto {
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(30) customLabel?: string | null;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsDateString({ strict: true }) openingDate?: string | null;
   @IsOptional() @IsString() @MaxLength(10_000) message?: string;
+  /** True when the Message came from the AI assistant; sticky once set. */
+  @IsOptional() @IsBoolean() aiAssisted?: boolean;
 }
 
 /** Myself, or Someone else with name and email. Nothing else is writable (link columns are server-only). */
@@ -66,7 +68,7 @@ export class SealResponse {
   @ApiProperty() unlockAt!: Date;
 }
 
-const split = ({ message, ...fields }: DraftDto) => [fields, message] as const;
+const split = ({ message, aiAssisted, ...fields }: DraftDto) => [fields, message, aiAssisted] as const;
 
 @Controller('capsules')
 export class CapsulesController {
