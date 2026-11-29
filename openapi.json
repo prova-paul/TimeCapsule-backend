@@ -289,6 +289,73 @@
         ]
       }
     },
+    "/profile/avatar": {
+      "put": {
+        "operationId": "ProfileController_uploadAvatar",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
+    "/users/{id}/avatar": {
+      "get": {
+        "operationId": "ProfileController_avatar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
     "/time-zones": {
       "get": {
         "operationId": "ProfileController_timeZones",
@@ -646,6 +713,11 @@
           },
           "remindersEnabled": {
             "type": "boolean"
+          },
+          "avatarUrl": {
+            "type": "object",
+            "nullable": true,
+            "description": "1-hour pre-signed URL"
           }
         },
         "required": [
@@ -658,6 +730,17 @@
       "UpdateProfileDto": {
         "type": "object",
         "properties": {}
+      },
+      "AvatarResponse": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ]
       },
       "DraftDto": {
         "type": "object",
