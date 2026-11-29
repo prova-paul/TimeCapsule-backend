@@ -19,8 +19,11 @@ export class CapsulesService {
   ) {}
 
   private async toResponse({ recipientName, recipientEmail, isSelf, coverPath, ...rest }: NonNullable<CapsuleRow>) {
+    // Content (Photos) is readable by the Owner only while Draft here; unlocked reading comes with the gallery.
+    const photos = rest.status === 'draft' ? await this.capsules.photos(rest.id) : [];
     return {
       ...rest,
+      photos: await Promise.all(photos.map(async ({ storagePath, ...p }) => ({ ...p, url: await this.storage.signedGetUrl(storagePath) }))),
       coverUrl: coverPath ? await this.storage.signedGetUrl(coverPath) : null,
       recipient: recipientEmail === null ? null : { isSelf: !!isSelf, name: recipientName!, email: recipientEmail },
     };

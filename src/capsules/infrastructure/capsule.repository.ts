@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { DB, type Database } from '../../common/database.js';
-import { capsuleRecipients, capsules, messages, profiles, users } from '../../common/schema.js';
+import { capsuleRecipients, capsules, messages, photos, profiles, users } from '../../common/schema.js';
 import type { DraftFields } from '../domain/capsule.js';
 
 const columns = {
@@ -111,6 +111,14 @@ export class CapsuleRepository {
       where r.capsule_id = ${id}
         and (r.is_self or exists (select 1 from users u where u.email = r.recipient_email and u.email_verified_at is not null))`);
     return rows[0];
+  }
+
+  async photos(capsuleId: string) {
+    return this.db
+      .select({ id: photos.id, caption: photos.caption, description: photos.description, storagePath: photos.storagePath })
+      .from(photos)
+      .where(eq(photos.capsuleId, capsuleId))
+      .orderBy(asc(photos.createdAt), asc(photos.id));
   }
 
   async owner(ownerId: string) {

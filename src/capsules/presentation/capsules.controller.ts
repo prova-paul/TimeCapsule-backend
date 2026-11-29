@@ -36,6 +36,13 @@ export class RecipientResponse {
   @ApiProperty() email!: string;
 }
 
+export class DraftPhotoResponse {
+  @ApiProperty() id!: string;
+  @ApiPropertyOptional({ nullable: true }) caption!: string | null;
+  @ApiPropertyOptional({ nullable: true }) description!: string | null;
+  @ApiProperty({ description: '1-hour pre-signed URL' }) url!: string;
+}
+
 export class CapsuleResponse {
   @ApiProperty() id!: string;
   @ApiProperty({ enum: ['draft', 'sealed'] }) status!: string;
@@ -49,6 +56,7 @@ export class CapsuleResponse {
   @ApiPropertyOptional({ nullable: true }) message!: string | null;
   @ApiPropertyOptional({ nullable: true, description: '1-hour pre-signed URL' }) coverUrl!: string | null;
   @ApiPropertyOptional({ type: RecipientResponse, nullable: true }) recipient!: RecipientResponse | null;
+  @ApiProperty({ type: [DraftPhotoResponse] }) photos!: DraftPhotoResponse[];
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;
 }

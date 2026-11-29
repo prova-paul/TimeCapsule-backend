@@ -9,6 +9,7 @@ import { requireEnv } from './common/config.js';
 import { DatabaseModule } from './common/database.js';
 import { StorageModule } from './common/storage/storage.module.js';
 import { HealthModule } from './health/health.module.js';
+import { PhotosModule } from './photos/photos.module.js';
 import { ProfileModule } from './profile/profile.module.js';
 import { ReportingModule } from './reporting/reporting.module.js';
 
@@ -24,6 +25,7 @@ import { ReportingModule } from './reporting/reporting.module.js';
     AuthModule,
     ProfileModule,
     CapsulesModule,
+    PhotosModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: AuthGuard }],
 })

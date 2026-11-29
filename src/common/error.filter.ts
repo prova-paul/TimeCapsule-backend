@@ -6,10 +6,15 @@ import { ApiError } from './api-error.js';
 // Check constraints are named ck_<table>__<column>__<rule>; the API field is the column in camelCase.
 const FIELD_ALIASES: Record<string, string> = { 'messages.body': 'message' };
 
-/** Codes the database raises itself (immutability triggers). */
+/** Codes the database raises itself (immutability and photo-limit triggers). */
+const DATABASE_CODES: Record<string, [number, string]> = {
+  NOT_DRAFT: [409, "This capsule is already sealed and can't be changed."],
+  PHOTO_LIMIT_REACHED: [400, 'Limit of 30 photos reached'],
+};
+
 function databaseCode(exception: unknown): string | undefined {
   for (let e = exception as { code?: string; message?: string; cause?: unknown } | undefined; e; e = e.cause as typeof e) {
-    if (e.code === 'P0001' && e.message === 'NOT_DRAFT') return e.message;
+    if (e.code === 'P0001' && e.message && e.message in DATABASE_CODES) return e.message;
   }
 }
 
@@ -34,8 +39,10 @@ export class ErrorFilter implements ExceptionFilter {
       return;
     }
 
-    if (databaseCode(exception) === 'NOT_DRAFT') {
-      res.status(409).json({ error: { code: 'NOT_DRAFT', message: "This capsule is already sealed and can't be changed." } });
+    const dbCode = databaseCode(exception);
+    if (dbCode) {
+      const [status, message] = DATABASE_CODES[dbCode];
+      res.status(status).json({ error: { code: dbCode, message } });
       return;
     }
 

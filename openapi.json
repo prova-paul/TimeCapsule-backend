@@ -636,6 +636,106 @@
           "Capsules"
         ]
       }
+    },
+    "/capsules/{capsuleId}/photos": {
+      "post": {
+        "operationId": "PhotosController_add",
+        "parameters": [
+          {
+            "name": "capsuleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "caption": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Photos"
+        ]
+      }
+    },
+    "/capsules/{capsuleId}/photos/{photoId}": {
+      "patch": {
+        "operationId": "PhotosController_update",
+        "parameters": [
+          {
+            "name": "capsuleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "photoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoTextDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Photos"
+        ]
+      }
     }
   },
   "info": {
@@ -765,6 +865,30 @@
           "email"
         ]
       },
+      "DraftPhotoResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "caption": {
+            "type": "object",
+            "nullable": true
+          },
+          "description": {
+            "type": "object",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "description": "1-hour pre-signed URL"
+          }
+        },
+        "required": [
+          "id",
+          "url"
+        ]
+      },
       "CapsuleResponse": {
         "type": "object",
         "properties": {
@@ -831,6 +955,12 @@
               }
             ]
           },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftPhotoResponse"
+            }
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -843,6 +973,7 @@
         "required": [
           "id",
           "status",
+          "photos",
           "createdAt",
           "updatedAt"
         ]
@@ -869,6 +1000,29 @@
           "status",
           "unlockAt"
         ]
+      },
+      "PhotoResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "caption": {
+            "type": "object",
+            "nullable": true
+          },
+          "description": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "PhotoTextDto": {
+        "type": "object",
+        "properties": {}
       }
     }
   }

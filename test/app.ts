@@ -59,5 +59,6 @@ export async function signedIn(app: INestApplication, mail: FakeMail, email: str
     patch: (url: string, body: object) => http().patch(url).set('Authorization', auth).send(body),
     delete: (url: string) => http().delete(url).set('Authorization', auth),
     upload: (url: string, field: string, file: Buffer, name: string) => http().put(url).set('Authorization', auth).attach(field, file, name),
+    uploadPost: (url: string, field: string, file: Buffer, name: string) => http().post(url).set('Authorization', auth).attach(field, file, name),
   };
 }

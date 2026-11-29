@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, index, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, index, integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // Schema contract: TPRD §5. Check constraints are named ck_<table>__<column>__<rule> (ADR-0010).
 
@@ -127,5 +127,28 @@ export const capsuleRecipients = pgTable(
     check('ck_capsule_recipients__recipient_email__normalised', sql`${t.recipientEmail} = lower(btrim(${t.recipientEmail}))`),
     index('capsule_recipients_recipient_user_id_idx').on(t.recipientUserId),
     index('capsule_recipients_recipient_email_idx').on(t.recipientEmail),
+  ],
+);
+
+export const photos = pgTable(
+  'photos',
+  {
+    id: id(),
+    capsuleId: uuid('capsule_id').notNull().references(() => capsules.id, { onDelete: 'cascade' }),
+    // Always the caller, set by server code; RESTRICT keeps an uploader from being deleted.
+    uploaderId: uuid('uploader_id').notNull().references(() => profiles.id, { onDelete: 'restrict' }),
+    storagePath: text('storage_path').notNull().unique(),
+    mimeType: text('mime_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    caption: text('caption'),
+    description: text('description'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('ck_photos__mime_type__allowed', sql`${t.mimeType} in ('image/jpeg', 'image/png', 'image/webp')`),
+    check('ck_photos__size_bytes__max', sql`${t.sizeBytes} between 1 and 10485760`),
+    check('ck_photos__caption__length', sql`char_length(${t.caption}) <= 150`),
+    check('ck_photos__description__length', sql`char_length(${t.description}) <= 500`),
+    index('photos_capsule_id_idx').on(t.capsuleId),
   ],
 );
