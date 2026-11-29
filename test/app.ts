@@ -4,6 +4,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.js';
 import { MailSender } from '../src/auth/domain/mail-sender.js';
+import { FileStorage } from '../src/common/storage/file-storage.js';
 
 /** Captures account emails instead of sending them (fake at the boundary). */
 export class FakeMail extends MailSender {
@@ -17,12 +18,32 @@ export class FakeMail extends MailSender {
   }
 }
 
+/** In-memory R2 stand-in. */
+export class FakeStorage extends FileStorage {
+  objects = new Map<string, { body: Buffer; contentType: string }>();
+  async put(key: string, body: Buffer, contentType: string) {
+    this.objects.set(key, { body, contentType });
+  }
+  async delete(key: string) {
+    this.objects.delete(key);
+  }
+  async signedGetUrl(key: string) {
+    return `https://r2.test/${key}?expires=3600`;
+  }
+}
+
 export async function buildApp() {
   const mail = new FakeMail();
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(MailSender).useValue(mail).compile();
+  const storage = new FakeStorage();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(MailSender)
+    .useValue(mail)
+    .overrideProvider(FileStorage)
+    .useValue(storage)
+    .compile();
   const app = configureApp(moduleRef.createNestApplication());
   await app.init();
-  return { app, mail };
+  return { app, mail, storage };
 }
 
 /** Signs up, verifies and logs in; returns a request helper that carries the access token. */
@@ -37,5 +58,6 @@ export async function signedIn(app: INestApplication, mail: FakeMail, email: str
     post: (url: string, body?: object) => http().post(url).set('Authorization', auth).send(body),
     patch: (url: string, body: object) => http().patch(url).set('Authorization', auth).send(body),
     delete: (url: string) => http().delete(url).set('Authorization', auth),
+    upload: (url: string, field: string, file: Buffer, name: string) => http().put(url).set('Authorization', auth).attach(field, file, name),
   };
 }

@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ApiError } from '../../common/api-error.js';
+import { FileStorage } from '../../common/storage/file-storage.js';
+import { requireImage } from '../../common/storage/image-type.js';
 import type { DraftFields } from '../domain/capsule.js';
 import { CapsuleRepository, type CapsuleRow } from '../infrastructure/capsule.repository.js';
 
@@ -8,14 +10,21 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const notFound = () => new ApiError(404, 'CAPSULE_NOT_FOUND', 'Capsule not found');
 export const notDraft = () => new ApiError(409, 'NOT_DRAFT', "This capsule is already sealed and can't be changed.");
 
-const toResponse = ({ recipientName, recipientEmail, isSelf, ...rest }: NonNullable<CapsuleRow>) => ({
-  ...rest,
-  recipient: recipientEmail === null ? null : { isSelf: !!isSelf, name: recipientName!, email: recipientEmail },
-});
 
 @Injectable()
 export class CapsulesService {
-  constructor(private readonly capsules: CapsuleRepository) {}
+  constructor(
+    private readonly capsules: CapsuleRepository,
+    private readonly storage: FileStorage,
+  ) {}
+
+  private async toResponse({ recipientName, recipientEmail, isSelf, coverPath, ...rest }: NonNullable<CapsuleRow>) {
+    return {
+      ...rest,
+      coverUrl: coverPath ? await this.storage.signedGetUrl(coverPath) : null,
+      recipient: recipientEmail === null ? null : { isSelf: !!isSelf, name: recipientName!, email: recipientEmail },
+    };
+  }
 
   async create(ownerId: string, fields: DraftFields, message?: string) {
     return this.get(await this.capsules.create(ownerId, fields, message), ownerId);
@@ -24,7 +33,7 @@ export class CapsulesService {
   async get(id: string, userId: string) {
     const row = UUID.test(id) ? await this.capsules.findOwned(id, userId) : undefined;
     if (!row) throw notFound();
-    return toResponse(row);
+    return this.toResponse(row);
   }
 
   /** Myself takes the Owner's name and email; Someone else may not be the Owner (D-21). */
@@ -37,6 +46,21 @@ export class CapsulesService {
       throw new ApiError(400, 'RECIPIENT_IS_OWNER', "That's your own email. Choose 'Myself' instead.", { fields: ['recipientEmail'] });
     }
     await this.lockedDraft(id, ownerId, (tx) => this.capsules.setRecipient(tx, id, recipient));
+    return this.get(id, ownerId);
+  }
+
+  /** Upload through the API (ADR-0008): Owner + Draft first, then type, store, and record. */
+  async setCover(id: string, ownerId: string, file: Express.Multer.File | undefined) {
+    if ((await this.get(id, ownerId)).status !== 'draft') throw notDraft();
+    const image = requireImage(file);
+    const key = `covers/${id}/cover.${image.ext}`;
+    await this.storage.put(key, image.body, image.contentType);
+    try {
+      await this.lockedDraft(id, ownerId, (tx) => this.capsules.setCover(tx, id, key));
+    } catch (e) {
+      await this.storage.delete(key); // no row points at it (spec: Failed row insert cleans up its file)
+      throw e;
+    }
     return this.get(id, ownerId);
   }
 

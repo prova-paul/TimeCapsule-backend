@@ -9,12 +9,14 @@
 | #8 Profile settings and Home Time Zone | Built | 6 added: reminders off + rename + zone, email not editable, unknown zone / long name, zone list, same/weak/wrong-current password, change revokes all and re-signs this device | `PATCH /profile` (whitelisted fields), `GET /time-zones` (Postgres IANA names), `POST /auth/password`; shared `TimeZones` |
 | #9 Draft: title, Category, Message and delete | Built | 11 added: create + read back, empty Draft edited freely, others get 404 on read/update/delete, owner + author are the caller, owner/status/unlock/sealed fields refused, four Categories, Custom Label only with Other and ≤ 30, title/message limits land on their field, `ck_` naming, delete removes rows, RESTRICT blocks deleting an Owner | `capsules` + `messages` tables (named checks, RESTRICT FKs), `POST/GET/PATCH/DELETE /capsules/:id` with row lock and Draft-only writes, check violations → `VALIDATION` with the field |
 | #10 Draft Recipient | Built | 8 added: no Recipient by default, add later (trimmed, lower-case), Someone else → Myself → clear, half-filled refused on email, own email `RECIPIENT_IS_OWNER`, only `recipientName`/`recipientEmail`/`isSelf` accepted, only the Owner changes it, addressed Draft not shared or linked | `capsule_recipients` (1:1, RESTRICT on linked user), `POST/DELETE /capsules/:id/recipient`, Recipient in the capsule response |
+| #11 Draft cover image | Built; R2 bucket not set up | 6 added: type sniffing (JPEG/PNG/WebP, GIF refused), stored privately + 1-hour URL, replace, GIF → `FILE_TYPE_NOT_ALLOWED`, > 10 MB → `FILE_TOO_LARGE`, Owner + Draft only (nothing stored otherwise) | `FileStorage` port + R2 adapter (S3 SDK), `PUT /capsules/:id/cover` (multipart), key `covers/{id}/cover.{ext}`, file deleted if the row update fails; `npm run r2:cors` sets bucket CORS to `CORS_ORIGINS` (GET/HEAD) |
 
 ## Pending
 - #1: first staging deploy after the human steps below.
 - Auth emails share one rate-limit text; "Too many emails sent" (spec) needs a separate signal if wanted.
 
 ## Blockers
+- R2: create the bucket and an API token; set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` in Render; run `npm run r2:cors` once per environment with `CORS_ORIGINS` set (human step).
 - Sentry: create the project; set `SENTRY_DSN` and `SENTRY_ENVIRONMENT` in Render (human step).
 - Staging secrets for #6: Render env `JWT_SECRET`, `APP_URL`, `SMTP_URL` (Resend SMTP), `MAIL_FROM`; GitHub `staging` secrets `DATABASE_URL` (session pooler, `sslrootcert=/tmp/supabase-ca.crt`) and `SUPABASE_CA_CERT` for the migrate step (human step).
 - Staging needs (human steps): a Supabase project (Data API off, auto-expose off, SSL enforced, root cert downloaded); a Render Docker service (root `backend/`, auto-deploy off) with env `DATABASE_URL` (session pooler, see `.env.example`), `CORS_ORIGINS` and the cert as secret file `supabase-ca.crt`; the API domain; GitHub secret `RENDER_DEPLOY_HOOK_URL`.

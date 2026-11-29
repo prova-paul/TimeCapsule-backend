@@ -7,6 +7,7 @@ import { CapsulesModule } from './capsules/capsules.module.js';
 import { AuthGuard } from './common/auth.guard.js';
 import { requireEnv } from './common/config.js';
 import { DatabaseModule } from './common/database.js';
+import { StorageModule } from './common/storage/storage.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ProfileModule } from './profile/profile.module.js';
 import { ReportingModule } from './reporting/reporting.module.js';
@@ -14,6 +15,7 @@ import { ReportingModule } from './reporting/reporting.module.js';
 @Module({
   imports: [
     DatabaseModule,
+    StorageModule,
     JwtModule.registerAsync({ global: true, useFactory: () => ({ secret: requireEnv('JWT_SECRET'), signOptions: { expiresIn: '15m' } }) }),
     // Per IP, per route, per minute; read per request so ops can tune it without a deploy.
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: () => Number(process.env.RATE_LIMIT ?? 10) }]),

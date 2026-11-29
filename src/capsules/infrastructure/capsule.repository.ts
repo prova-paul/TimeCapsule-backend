@@ -11,6 +11,7 @@ const columns = {
   category: capsules.category,
   customLabel: capsules.customLabel,
   openingDate: capsules.openingDate,
+  coverPath: capsules.coverPath,
   recipientName: capsuleRecipients.recipientName,
   recipientEmail: capsuleRecipients.recipientEmail,
   isSelf: capsuleRecipients.isSelf,
@@ -63,6 +64,10 @@ export class CapsuleRepository {
     const [existing] = await tx.select({ id: messages.id }).from(messages).where(eq(messages.capsuleId, id)).orderBy(asc(messages.createdAt)).limit(1);
     if (existing) await tx.update(messages).set({ body: message, updatedAt: sql`now()` }).where(eq(messages.id, existing.id));
     else await tx.insert(messages).values({ capsuleId: id, authorId: ownerId, body: message });
+  }
+
+  async setCover(tx: Tx, id: string, coverPath: string) {
+    await tx.update(capsules).set({ coverPath, updatedAt: sql`now()` }).where(eq(capsules.id, id));
   }
 
   async owner(ownerId: string) {

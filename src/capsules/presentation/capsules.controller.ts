@@ -1,8 +1,10 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Req } from '@nestjs/common';
-import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBody, ApiConsumes, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsDateString, IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import type { AuthedRequest } from '../../common/auth.guard.js';
+import { MAX_IMAGE_BYTES } from '../../common/storage/image-type.js';
 import { CapsulesService } from '../application/capsules.service.js';
 import { CATEGORIES, type Category } from '../domain/capsule.js';
 
@@ -42,6 +44,7 @@ export class CapsuleResponse {
   @ApiPropertyOptional({ nullable: true }) customLabel!: string | null;
   @ApiPropertyOptional({ nullable: true, format: 'date' }) openingDate!: string | null;
   @ApiPropertyOptional({ nullable: true }) message!: string | null;
+  @ApiPropertyOptional({ nullable: true, description: '1-hour pre-signed URL' }) coverUrl!: string | null;
   @ApiPropertyOptional({ type: RecipientResponse, nullable: true }) recipient!: RecipientResponse | null;
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;
@@ -76,6 +79,15 @@ export class CapsulesController {
   @ApiOkResponse({ type: CapsuleResponse })
   setRecipient(@Req() req: AuthedRequest, @Param('id') id: string, @Body() body: RecipientDto): Promise<CapsuleResponse> {
     return this.capsules.setRecipient(id, req.userId, body);
+  }
+
+  @Put(':id/cover')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_IMAGE_BYTES, files: 1 } }))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
+  @ApiOkResponse({ type: CapsuleResponse })
+  setCover(@Req() req: AuthedRequest, @Param('id') id: string, @UploadedFile() file?: Express.Multer.File): Promise<CapsuleResponse> {
+    return this.capsules.setCover(id, req.userId, file);
   }
 
   @Delete(':id/recipient')

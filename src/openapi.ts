@@ -9,6 +9,7 @@ async function main() {
   process.env.JWT_SECRET ??= 'unused';
   process.env.SMTP_URL ??= 'smtp://unused';
   process.env.MAIL_FROM ??= 'unused@example.com';
+  for (const k of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET']) process.env[k] ??= 'unused';
   const app = await createApp();
   const doc = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('TimeCapsule API').setVersion('0.1.0').build());
   writeFileSync(new URL('../openapi.json', import.meta.url), JSON.stringify(doc, null, 2) + '\n');

@@ -9,10 +9,13 @@
     "test": "vitest run",
     "openapi": "tsc -p tsconfig.build.json && node dist/openapi.js",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsc -p tsconfig.build.json && node dist/migrate.js"
+    "db:migrate": "tsc -p tsconfig.build.json && node dist/migrate.js",
+    "r2:cors": "tsc -p tsconfig.build.json && node dist/r2-cors.js"
   },
   "type": "module",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1180.0",
+    "@aws-sdk/s3-request-presigner": "^3.1180.0",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/jwt": "^12.0.5",
@@ -35,6 +38,7 @@
     "@swc/core": "^1.16.22",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
     "@types/node": "^26.6.11",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
