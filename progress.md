@@ -18,6 +18,7 @@
 | #24 Recipient linking, sealed notifications and bell | Built | 9 added: `sealed` to an already linked Recipient, none for Self-addressed, sam+x not linked, Pending verifies before unlock → linked + one `sealed`, after unlock → one `unlocked` and no Reminders, Draft links nothing, list item fields only + table holds no content, mark read drops the count and others get 404, pages of 20 newest first | `notifications` (unique user/capsule/type), `RecipientLinking` used at seal and at verify, `GET /notifications?cursor=`, `GET /notifications/unread-count`, `POST /notifications/:id/read` |
 | #25 Unlock notifications job | Built | 4 added (with the test-only `unlock_at` fixture): rerun gives one each, one row when Self-addressed, nothing before the Unlock Moment and none for a Pending Recipient, never writes capsules + run recorded | `notify-unlocked-capsules` every minute under `JobRunner` |
 | #26 Reminders job | Built | 5 added: sealed 3 days before → only `reminder_1d`, a week out → `reminder_7d` once on rerun, Reminders off → none but `sealed` kept, linked after the 7-day mark → skipped for that person, nothing once unlocked + run recorded | `create-reminders` every 15 min under `JobRunner`; test-only `setSealTimes` fixture |
+| #27 Scheduled-job health endpoint | Built; uptime monitor not chosen (O-3) | 3 added: 200 ok when all jobs fresh (no login), stalled unlock job → 503 with job names only, failed runs don't count and a fresh database is stale for all | `/health` reads the last successful `job_runs` per job (5 min / 30 min / 26 h); CI deploy wait accepts 200 or 503 |
 
 ## Pending
 - #1: first staging deploy after the human steps below.
@@ -26,6 +27,7 @@
 ## Blockers
 - R2: create the bucket and an API token; set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` in Render; run `npm run r2:cors` once per environment with `CORS_ORIGINS` set (human step).
 - OpenAI: set `OPENAI_API_KEY` and `OPENAI_MODEL` in Render once O-2 picks the model (human step).
+- Uptime monitor (O-3): poll `/health` every 5 min on production once chosen (human step).
 - Sentry: create the project; set `SENTRY_DSN` and `SENTRY_ENVIRONMENT` in Render (human step).
 - Staging secrets for #6: Render env `JWT_SECRET`, `APP_URL`, `SMTP_URL` (Resend SMTP), `MAIL_FROM`; GitHub `staging` secrets `DATABASE_URL` (session pooler, `sslrootcert=/tmp/supabase-ca.crt`) and `SUPABASE_CA_CERT` for the migrate step (human step).
 - Staging needs (human steps): a Supabase project (Data API off, auto-expose off, SSL enforced, root cert downloaded); a Render Docker service (root `backend/`, auto-deploy off) with env `DATABASE_URL` (session pooler, see `.env.example`), `CORS_ORIGINS` and the cert as secret file `supabase-ca.crt`; the API domain; GitHub secret `RENDER_DEPLOY_HOOK_URL`.

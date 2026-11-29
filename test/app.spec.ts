@@ -35,10 +35,10 @@ describe('API skeleton', () => {
 
   afterAll(() => app.close());
 
-  it('health answers 200 ok after reaching the database', async () => {
+  it('health answers after reaching the database', async () => {
     const res = await request(app.getHttpServer()).get('/health');
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok' });
+    expect([200, 503]).toContain(res.status); // job freshness is covered in health.spec.ts
+    expect(res.body.status).toMatch(/^(ok|stale)$/);
   });
 
   it('unknown route returns the one error shape', async () => {

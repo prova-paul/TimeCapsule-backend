@@ -15,6 +15,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -858,7 +868,17 @@
         "properties": {
           "status": {
             "type": "string",
-            "example": "ok"
+            "enum": [
+              "ok",
+              "stale"
+            ]
+          },
+          "jobs": {
+            "description": "Job names only",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
