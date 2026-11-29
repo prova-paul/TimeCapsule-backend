@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, date, index, integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, date, index, integer, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 
 // Schema contract: TPRD §5. Check constraints are named ck_<table>__<column>__<rule> (ADR-0010).
 
@@ -180,4 +180,24 @@ export const aiUsage = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('ai_usage_user_id_created_at_idx').on(t.userId, t.createdAt)],
+);
+
+export const notificationType = pgEnum('notification_type', ['sealed', 'reminder_7d', 'reminder_1d', 'unlocked']);
+
+/** In-app only (ADR-0001). No content: the list joins title and Opening Date at read time. */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: id(),
+    userId: uuid('user_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+    capsuleId: uuid('capsule_id').notNull().references(() => capsules.id, { onDelete: 'cascade' }),
+    type: notificationType('type').notNull(),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('notifications_user_capsule_type_key').on(t.userId, t.capsuleId, t.type),
+    index('notifications_user_id_read_at_idx').on(t.userId, t.readAt),
+    index('notifications_capsule_id_type_idx').on(t.capsuleId, t.type),
+  ],
 );

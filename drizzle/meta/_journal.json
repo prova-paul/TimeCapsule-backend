@@ -71,6 +71,13 @@
       "when": 1795994713815,
       "tag": "0009_ai_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795994993773,
+      "tag": "0010_notifications",
+      "breakpoints": true
     }
   ]
 }

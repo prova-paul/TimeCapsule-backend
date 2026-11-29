@@ -12,6 +12,7 @@ import { DatabaseModule } from './common/database.js';
 import { StorageModule } from './common/storage/storage.module.js';
 import { HealthModule } from './health/health.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { PhotosModule } from './photos/photos.module.js';
 import { ProfileModule } from './profile/profile.module.js';
 import { ReportingModule } from './reporting/reporting.module.js';
@@ -30,6 +31,7 @@ import { ReportingModule } from './reporting/reporting.module.js';
     CapsulesModule,
     PhotosModule,
     AiModule,
+    NotificationsModule,
     JobsModule,
     // Jobs run in-process; tests call them directly instead (JOBS_ENABLED=false).
     ...(process.env.JOBS_ENABLED === 'false' ? [] : [ScheduleModule.forRoot()]),

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ApiError } from '../../common/api-error.js';
 import { FileStorage } from '../../common/storage/file-storage.js';
+import { RecipientLinking } from '../../notifications/application/recipient-linking.js';
 import { requireImage } from '../../common/storage/image-type.js';
 import type { DraftFields } from '../domain/capsule.js';
 import { CapsuleRepository, type CapsuleRow } from '../infrastructure/capsule.repository.js';
@@ -16,6 +17,7 @@ export class CapsulesService {
   constructor(
     private readonly capsules: CapsuleRepository,
     private readonly storage: FileStorage,
+    private readonly linking: RecipientLinking,
   ) {}
 
   private async toResponse({ recipientName, recipientEmail, isSelf, coverPath, ...rest }: NonNullable<CapsuleRow>) {
@@ -88,7 +90,8 @@ export class CapsulesService {
       if (!f.date_ok) {
         throw new ApiError(400, 'INVALID_OPENING_DATE', 'Choose a date from tomorrow up to 10 years ahead.', { fields: ['openingDate'] });
       }
-      sealed = await this.capsules.seal(tx, id, ownerId);
+      sealed = await this.capsules.seal(tx, id);
+      await this.linking.linkForSeal(tx, id, ownerId);
     });
     return { status: sealed!.status, unlockAt: sealed!.unlock_at };
   }

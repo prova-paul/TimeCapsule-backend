@@ -4,6 +4,7 @@ import argon2 from 'argon2';
 import { ApiError } from '../../common/api-error.js';
 import { requireEnv } from '../../common/config.js';
 import { TimeZones } from '../../common/time-zones.js';
+import { RecipientLinking } from '../../notifications/application/recipient-linking.js';
 import { MailSender } from '../domain/mail-sender.js';
 import { isStrongPassword } from '../domain/password-policy.js';
 import { hashToken, newToken } from '../domain/tokens.js';
@@ -25,6 +26,7 @@ export class AuthService {
     private readonly mail: MailSender,
     private readonly jwt: JwtService,
     private readonly zones: TimeZones,
+    private readonly linking: RecipientLinking,
   ) {}
 
   async signUp(input: { fullName: string; email: string; password: string; timeZone: string }) {
@@ -49,6 +51,7 @@ export class AuthService {
     const userId = await this.repo.useLink('verify', hashToken(token));
     if (!userId) throw LINK_EXPIRED();
     await this.repo.markVerified(userId);
+    await this.linking.linkVerifiedUser(userId);
   }
 
   /** Always silent about whether the account exists. */

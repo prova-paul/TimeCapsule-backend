@@ -96,21 +96,13 @@ export class CapsuleRepository {
     return rows[0];
   }
 
-  /** Freezes the zone, computes the Unlock Moment (local midnight) and links a known Recipient. */
-  async seal(tx: Tx, id: string, ownerId: string) {
+  /** Freezes the zone and computes the Unlock Moment (local midnight). */
+  async seal(tx: Tx, id: string) {
     const { rows } = await tx.execute<{ status: string; unlock_at: Date }>(sql`
       update capsules c set status = 'sealed', sealed_at = now(), capsule_time_zone = p.home_time_zone,
              unlock_at = c.opening_date::timestamp at time zone p.home_time_zone, updated_at = now()
       from profiles p where p.id = c.owner_id and c.id = ${id}
       returning c.status, c.unlock_at`);
-    // Self-addressed links the Owner; otherwise an account already verified with that email (TPRD §6.2).
-    await tx.execute(sql`
-      update capsule_recipients r set recipient_user_id = coalesce(
-               case when r.is_self then ${ownerId}::uuid end,
-               (select u.id from users u where u.email = r.recipient_email and u.email_verified_at is not null)),
-             linked_at = now()
-      where r.capsule_id = ${id}
-        and (r.is_self or exists (select 1 from users u where u.email = r.recipient_email and u.email_verified_at is not null))`);
     return rows[0];
   }
 
