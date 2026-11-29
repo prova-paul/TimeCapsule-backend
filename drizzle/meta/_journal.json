@@ -15,6 +15,13 @@
       "when": 1795991619063,
       "tag": "0001_supabase_lockdown",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795992796191,
+      "tag": "0002_capsules_and_messages",
+      "breakpoints": true
     }
   ]
 }

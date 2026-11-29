@@ -312,6 +312,126 @@
           "Profile"
         ]
       }
+    },
+    "/capsules": {
+      "post": {
+        "operationId": "CapsulesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapsuleResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Capsules"
+        ]
+      }
+    },
+    "/capsules/{id}": {
+      "get": {
+        "operationId": "CapsulesController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapsuleResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Capsules"
+        ]
+      },
+      "patch": {
+        "operationId": "CapsulesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapsuleResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Capsules"
+        ]
+      },
+      "delete": {
+        "operationId": "CapsulesController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Capsules"
+        ]
+      }
     }
   },
   "info": {
@@ -401,6 +521,66 @@
       "UpdateProfileDto": {
         "type": "object",
         "properties": {}
+      },
+      "DraftDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CapsuleResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "sealed"
+            ]
+          },
+          "title": {
+            "type": "object",
+            "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "celebration",
+              "relationship",
+              "other"
+            ],
+            "nullable": true
+          },
+          "customLabel": {
+            "type": "object",
+            "nullable": true
+          },
+          "openingDate": {
+            "type": "object",
+            "nullable": true,
+            "format": "date"
+          },
+          "message": {
+            "type": "object",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ]
       }
     }
   }

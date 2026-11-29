@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module.js';
+import { CapsulesModule } from './capsules/capsules.module.js';
 import { AuthGuard } from './common/auth.guard.js';
 import { requireEnv } from './common/config.js';
 import { DatabaseModule } from './common/database.js';
@@ -20,6 +21,7 @@ import { ReportingModule } from './reporting/reporting.module.js';
     ReportingModule,
     AuthModule,
     ProfileModule,
+    CapsulesModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: AuthGuard }],
 })

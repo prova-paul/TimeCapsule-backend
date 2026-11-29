@@ -1,4 +1,6 @@
+import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.js';
 import { MailSender } from '../src/auth/domain/mail-sender.js';
@@ -21,4 +23,19 @@ export async function buildApp() {
   const app = configureApp(moduleRef.createNestApplication());
   await app.init();
   return { app, mail };
+}
+
+/** Signs up, verifies and logs in; returns a request helper that carries the access token. */
+export async function signedIn(app: INestApplication, mail: FakeMail, email: string, fullName = 'Rina Das') {
+  const http = () => request(app.getHttpServer());
+  await http().post('/auth/sign-up').send({ fullName, email, password: 'secret123', timeZone: 'Asia/Dhaka' });
+  await http().post('/auth/verify').send({ token: new URL(mail.lastLink(email)!).searchParams.get('token') });
+  const login = await http().post('/auth/login').send({ email, password: 'secret123' });
+  const auth = `Bearer ${login.body.accessToken}`;
+  return {
+    get: (url: string) => http().get(url).set('Authorization', auth),
+    post: (url: string, body?: object) => http().post(url).set('Authorization', auth).send(body),
+    patch: (url: string, body: object) => http().patch(url).set('Authorization', auth).send(body),
+    delete: (url: string) => http().delete(url).set('Authorization', auth),
+  };
 }

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, index, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // Schema contract: TPRD §5. Check constraints are named ck_<table>__<column>__<rule> (ADR-0010).
 
@@ -57,3 +57,48 @@ export const refreshTokens = pgTable('refresh_tokens', {
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
   createdAt: createdAt(),
 });
+
+export const capsuleStatus = pgEnum('capsule_status', ['draft', 'sealed']);
+export const capsuleCategory = pgEnum('capsule_category', ['personal', 'celebration', 'relationship', 'other']);
+
+export const capsules = pgTable(
+  'capsules',
+  {
+    id: id(),
+    // Set by server code only; RESTRICT keeps an Owner from being deleted (BR-01).
+    ownerId: uuid('owner_id').notNull().references(() => profiles.id, { onDelete: 'restrict' }),
+    title: text('title'),
+    category: capsuleCategory('category'),
+    customLabel: text('custom_label'),
+    coverPath: text('cover_path'),
+    openingDate: date('opening_date'),
+    unlockAt: timestamp('unlock_at', { withTimezone: true }),
+    capsuleTimeZone: text('capsule_time_zone'),
+    status: capsuleStatus('status').notNull().default('draft'),
+    sealedAt: timestamp('sealed_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('ck_capsules__title__length', sql`char_length(${t.title}) <= 80`),
+    check('ck_capsules__custom_label__length', sql`char_length(${t.customLabel}) <= 30`),
+    check('ck_capsules__custom_label__only_other', sql`${t.customLabel} is null or ${t.category} = 'other'`),
+    index('capsules_owner_id_idx').on(t.ownerId),
+    index('capsules_status_unlock_at_idx').on(t.status, t.unlockAt),
+  ],
+);
+
+export const messages = pgTable(
+  'messages',
+  {
+    id: id(),
+    capsuleId: uuid('capsule_id').notNull().references(() => capsules.id, { onDelete: 'cascade' }),
+    // Always the caller, set by server code (spec: Author and uploader are the caller).
+    authorId: uuid('author_id').notNull().references(() => profiles.id, { onDelete: 'restrict' }),
+    body: text('body').notNull(),
+    aiAssisted: boolean('ai_assisted').notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check('ck_messages__body__length', sql`char_length(${t.body}) <= 10000`), index('messages_capsule_id_idx').on(t.capsuleId)],
+);
