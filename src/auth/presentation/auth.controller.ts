@@ -22,6 +22,15 @@ export class TokenDto {
   @IsString() @MaxLength(100) token!: string;
 }
 
+export class EmailDto {
+  @IsString() @MaxLength(254) email!: string;
+}
+
+export class ResetDto {
+  @IsString() @MaxLength(100) token!: string;
+  @IsString() @MaxLength(128) password!: string;
+}
+
 export class AccessTokenResponse {
   @ApiProperty() accessToken!: string;
 }
@@ -47,6 +56,20 @@ export class AuthController {
   @ApiNoContentResponse()
   async verify(@Body() body: TokenDto) {
     await this.auth.verify(body.token);
+  }
+
+  @Post('forgot')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  async forgot(@Body() body: EmailDto) {
+    await this.auth.forgotPassword(body.email);
+  }
+
+  @Post('reset')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  async reset(@Body() body: ResetDto) {
+    await this.auth.resetPassword(body.token, body.password);
   }
 
   @Post('login')

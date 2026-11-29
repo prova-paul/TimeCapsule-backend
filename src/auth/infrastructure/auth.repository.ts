@@ -39,6 +39,19 @@ export class AuthRepository {
     await this.db.insert(authLinks).values({ userId, kind, tokenHash, expiresAt: sql`now() + ${validFor}::interval` });
   }
 
+  async findLiveLink(kind: LinkKind, tokenHash: string) {
+    const [link] = await this.db
+      .select({ userId: authLinks.userId, passwordHash: users.passwordHash })
+      .from(authLinks)
+      .innerJoin(users, eq(users.id, authLinks.userId))
+      .where(and(eq(authLinks.kind, kind), eq(authLinks.tokenHash, tokenHash), isNull(authLinks.usedAt), gt(authLinks.expiresAt, sql`now()`)));
+    return link;
+  }
+
+  async setPassword(userId: string, passwordHash: string) {
+    await this.db.update(users).set({ passwordHash }).where(eq(users.id, userId));
+  }
+
   /** Marks a live link used and returns its user, or undefined if missing, used or expired. */
   async useLink(kind: LinkKind, tokenHash: string) {
     const [link] = await this.db

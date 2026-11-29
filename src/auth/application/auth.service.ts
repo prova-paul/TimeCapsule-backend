@@ -8,6 +8,8 @@ import { isStrongPassword } from '../domain/password-policy.js';
 import { hashToken, newToken } from '../domain/tokens.js';
 import { AuthRepository } from '../infrastructure/auth.repository.js';
 
+const WEAK = () => new ApiError(400, 'WEAK_PASSWORD', 'Use at least 8 characters, with a letter and a number.');
+const LINK_EXPIRED = () => new ApiError(400, 'LINK_EXPIRED', 'This link has expired. Request a new one.');
 const INVALID = () => new ApiError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
 const EXPIRED_SESSION = () => new ApiError(401, 'SESSION_EXPIRED', 'Please log in again.');
 // Compared against when the email is unknown, so timing does not reveal accounts.
@@ -24,7 +26,7 @@ export class AuthService {
   ) {}
 
   async signUp(input: { fullName: string; email: string; password: string; timeZone: string }) {
-    if (!isStrongPassword(input.password)) throw new ApiError(400, 'WEAK_PASSWORD', 'Use at least 8 characters, with a letter and a number.');
+    if (!isStrongPassword(input.password)) throw WEAK();
     if (!(await this.repo.isKnownTimeZone(input.timeZone))) throw new ApiError(400, 'VALIDATION', 'Unknown time zone', { fields: ['timeZone'] });
 
     const email = normaliseEmail(input.email);
@@ -43,8 +45,27 @@ export class AuthService {
 
   async verify(token: string) {
     const userId = await this.repo.useLink('verify', hashToken(token));
-    if (!userId) throw new ApiError(400, 'LINK_EXPIRED', 'This link has expired. Request a new one.');
+    if (!userId) throw LINK_EXPIRED();
     await this.repo.markVerified(userId);
+  }
+
+  /** Always silent about whether the account exists. */
+  async forgotPassword(emailInput: string) {
+    const user = await this.repo.findUserByEmail(normaliseEmail(emailInput));
+    if (!user) return;
+    const token = newToken();
+    await this.repo.createLink(user.id, 'reset', hashToken(token), '1 hour');
+    await this.mail.send(user.email, 'Reset your TimeCapsule password', `Open this link within 1 hour to choose a new password:\n${requireEnv('APP_URL')}/reset-password?token=${token}\n`);
+  }
+
+  async resetPassword(token: string, password: string) {
+    const link = await this.repo.findLiveLink('reset', hashToken(token));
+    if (!link) throw LINK_EXPIRED();
+    if (!isStrongPassword(password)) throw WEAK();
+    if (await argon2.verify(link.passwordHash, password)) throw new ApiError(400, 'SAME_PASSWORD', 'Choose a password different from your current one.');
+    if (!(await this.repo.useLink('reset', hashToken(token)))) throw LINK_EXPIRED(); // used meanwhile
+    await this.repo.setPassword(link.userId, await argon2.hash(password, { type: argon2.argon2id }));
+    await this.repo.revokeAllRefreshTokens(link.userId); // ADR-0007: a reset ends every session
   }
 
   /** Returns a new access token and refresh token. */
