@@ -1,12 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { ApiError } from '../../common/api-error.js';
 import type { DraftFields } from '../domain/capsule.js';
-import { CapsuleRepository } from '../infrastructure/capsule.repository.js';
+import { CapsuleRepository, type CapsuleRow } from '../infrastructure/capsule.repository.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Hidden and missing Capsules look the same on every path (ADR-0009).
 export const notFound = () => new ApiError(404, 'CAPSULE_NOT_FOUND', 'Capsule not found');
 export const notDraft = () => new ApiError(409, 'NOT_DRAFT', "This capsule is already sealed and can't be changed.");
+
+const toResponse = ({ recipientName, recipientEmail, isSelf, ...rest }: NonNullable<CapsuleRow>) => ({
+  ...rest,
+  recipient: recipientEmail === null ? null : { isSelf: !!isSelf, name: recipientName!, email: recipientEmail },
+});
 
 @Injectable()
 export class CapsulesService {
@@ -19,7 +24,24 @@ export class CapsulesService {
   async get(id: string, userId: string) {
     const row = UUID.test(id) ? await this.capsules.findOwned(id, userId) : undefined;
     if (!row) throw notFound();
-    return row;
+    return toResponse(row);
+  }
+
+  /** Myself takes the Owner's name and email; Someone else may not be the Owner (D-21). */
+  async setRecipient(id: string, ownerId: string, input: { isSelf?: boolean; recipientName?: string; recipientEmail?: string }) {
+    const owner = (await this.capsules.owner(ownerId))!;
+    const recipient = input.isSelf
+      ? { name: owner.name, email: owner.email, isSelf: true }
+      : { name: input.recipientName!.trim(), email: input.recipientEmail!.trim().toLowerCase(), isSelf: false };
+    if (!recipient.isSelf && recipient.email === owner.email) {
+      throw new ApiError(400, 'RECIPIENT_IS_OWNER', "That's your own email. Choose 'Myself' instead.", { fields: ['recipientEmail'] });
+    }
+    await this.lockedDraft(id, ownerId, (tx) => this.capsules.setRecipient(tx, id, recipient));
+    return this.get(id, ownerId);
+  }
+
+  async clearRecipient(id: string, ownerId: string) {
+    await this.lockedDraft(id, ownerId, (tx) => this.capsules.clearRecipient(tx, id));
   }
 
   async update(id: string, ownerId: string, fields: DraftFields, message?: string) {

@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { DB, type Database } from '../../common/database.js';
-import { capsules, messages } from '../../common/schema.js';
+import { capsuleRecipients, capsules, messages, profiles, users } from '../../common/schema.js';
 import type { DraftFields } from '../domain/capsule.js';
 
 const columns = {
@@ -11,6 +11,9 @@ const columns = {
   category: capsules.category,
   customLabel: capsules.customLabel,
   openingDate: capsules.openingDate,
+  recipientName: capsuleRecipients.recipientName,
+  recipientEmail: capsuleRecipients.recipientEmail,
+  isSelf: capsuleRecipients.isSelf,
   createdAt: capsules.createdAt,
   updatedAt: capsules.updatedAt,
   // The MVP editor writes one Message per Capsule.
@@ -26,7 +29,11 @@ export class CapsuleRepository {
   constructor(@Inject(DB) private readonly db: Database) {}
 
   async findOwned(id: string, ownerId: string) {
-    const [row] = await this.db.select(columns).from(capsules).where(and(eq(capsules.id, id), eq(capsules.ownerId, ownerId)));
+    const [row] = await this.db
+      .select(columns)
+      .from(capsules)
+      .leftJoin(capsuleRecipients, eq(capsuleRecipients.capsuleId, capsules.id))
+      .where(and(eq(capsules.id, id), eq(capsules.ownerId, ownerId)));
     return row;
   }
 
@@ -56,6 +63,24 @@ export class CapsuleRepository {
     const [existing] = await tx.select({ id: messages.id }).from(messages).where(eq(messages.capsuleId, id)).orderBy(asc(messages.createdAt)).limit(1);
     if (existing) await tx.update(messages).set({ body: message, updatedAt: sql`now()` }).where(eq(messages.id, existing.id));
     else await tx.insert(messages).values({ capsuleId: id, authorId: ownerId, body: message });
+  }
+
+  async owner(ownerId: string) {
+    const [row] = await this.db
+      .select({ name: profiles.fullName, email: users.email })
+      .from(profiles)
+      .innerJoin(users, eq(users.id, profiles.id))
+      .where(eq(profiles.id, ownerId));
+    return row;
+  }
+
+  async setRecipient(tx: Tx, capsuleId: string, r: { name: string; email: string; isSelf: boolean }) {
+    const values = { recipientName: r.name, recipientEmail: r.email, isSelf: r.isSelf };
+    await tx.insert(capsuleRecipients).values({ capsuleId, ...values }).onConflictDoUpdate({ target: capsuleRecipients.capsuleId, set: values });
+  }
+
+  async clearRecipient(tx: Tx, capsuleId: string) {
+    await tx.delete(capsuleRecipients).where(eq(capsuleRecipients.capsuleId, capsuleId));
   }
 
   async delete(tx: Tx, id: string) {

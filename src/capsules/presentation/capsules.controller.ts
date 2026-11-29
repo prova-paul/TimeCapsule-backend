@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Req } from '@nestjs/common';
 import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsIn, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsDateString, IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import type { AuthedRequest } from '../../common/auth.guard.js';
 import { CapsulesService } from '../application/capsules.service.js';
 import { CATEGORIES, type Category } from '../domain/capsule.js';
@@ -14,6 +15,25 @@ export class DraftDto {
   @IsOptional() @IsString() @MaxLength(10_000) message?: string;
 }
 
+/** Myself, or Someone else with name and email. Nothing else is writable (link columns are server-only). */
+export class RecipientDto {
+  @IsOptional() @IsBoolean() isSelf?: boolean;
+  @ValidateIf((o: RecipientDto) => o.isSelf !== true)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString() @MinLength(1) @MaxLength(80)
+  recipientName?: string;
+  @ValidateIf((o: RecipientDto) => o.isSelf !== true)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsEmail() @MaxLength(254)
+  recipientEmail?: string;
+}
+
+export class RecipientResponse {
+  @ApiProperty() isSelf!: boolean;
+  @ApiProperty() name!: string;
+  @ApiProperty() email!: string;
+}
+
 export class CapsuleResponse {
   @ApiProperty() id!: string;
   @ApiProperty({ enum: ['draft', 'sealed'] }) status!: string;
@@ -22,6 +42,7 @@ export class CapsuleResponse {
   @ApiPropertyOptional({ nullable: true }) customLabel!: string | null;
   @ApiPropertyOptional({ nullable: true, format: 'date' }) openingDate!: string | null;
   @ApiPropertyOptional({ nullable: true }) message!: string | null;
+  @ApiPropertyOptional({ type: RecipientResponse, nullable: true }) recipient!: RecipientResponse | null;
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;
 }
@@ -48,6 +69,20 @@ export class CapsulesController {
   @ApiOkResponse({ type: CapsuleResponse })
   update(@Req() req: AuthedRequest, @Param('id') id: string, @Body() body: DraftDto): Promise<CapsuleResponse> {
     return this.capsules.update(id, req.userId, ...split(body));
+  }
+
+  @Post(':id/recipient')
+  @HttpCode(200)
+  @ApiOkResponse({ type: CapsuleResponse })
+  setRecipient(@Req() req: AuthedRequest, @Param('id') id: string, @Body() body: RecipientDto): Promise<CapsuleResponse> {
+    return this.capsules.setRecipient(id, req.userId, body);
+  }
+
+  @Delete(':id/recipient')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  async clearRecipient(@Req() req: AuthedRequest, @Param('id') id: string) {
+    await this.capsules.clearRecipient(id, req.userId);
   }
 
   @Delete(':id')

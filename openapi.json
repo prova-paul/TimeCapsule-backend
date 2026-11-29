@@ -432,6 +432,67 @@
           "Capsules"
         ]
       }
+    },
+    "/capsules/{id}/recipient": {
+      "post": {
+        "operationId": "CapsulesController_setRecipient",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipientDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapsuleResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Capsules"
+        ]
+      },
+      "delete": {
+        "operationId": "CapsulesController_clearRecipient",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Capsules"
+        ]
+      }
     }
   },
   "info": {
@@ -526,6 +587,25 @@
         "type": "object",
         "properties": {}
       },
+      "RecipientResponse": {
+        "type": "object",
+        "properties": {
+          "isSelf": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "isSelf",
+          "name",
+          "email"
+        ]
+      },
       "CapsuleResponse": {
         "type": "object",
         "properties": {
@@ -566,6 +646,15 @@
             "type": "object",
             "nullable": true
           },
+          "recipient": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RecipientResponse"
+              }
+            ]
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -581,6 +670,10 @@
           "createdAt",
           "updatedAt"
         ]
+      },
+      "RecipientDto": {
+        "type": "object",
+        "properties": {}
       }
     }
   }

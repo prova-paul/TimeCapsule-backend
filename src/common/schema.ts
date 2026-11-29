@@ -102,3 +102,24 @@ export const messages = pgTable(
   },
   (t) => [check('ck_messages__body__length', sql`char_length(${t.body}) <= 10000`), index('messages_capsule_id_idx').on(t.capsuleId)],
 );
+
+/** 1 : 1 with a Capsule; exists once Myself is chosen or a name and email are given. */
+export const capsuleRecipients = pgTable(
+  'capsule_recipients',
+  {
+    capsuleId: uuid('capsule_id').primaryKey().references(() => capsules.id, { onDelete: 'cascade' }),
+    recipientName: text('recipient_name').notNull(),
+    recipientEmail: text('recipient_email').notNull(),
+    // Set only by server code when a Sealed Capsule is linked; RESTRICT keeps a Linked Recipient from being deleted.
+    recipientUserId: uuid('recipient_user_id').references(() => profiles.id, { onDelete: 'restrict' }),
+    linkedAt: timestamp('linked_at', { withTimezone: true }),
+    isSelf: boolean('is_self').notNull().default(false),
+    firstOpenedAt: timestamp('first_opened_at', { withTimezone: true }),
+  },
+  (t) => [
+    check('ck_capsule_recipients__recipient_name__length', sql`char_length(${t.recipientName}) between 1 and 80`),
+    check('ck_capsule_recipients__recipient_email__normalised', sql`${t.recipientEmail} = lower(btrim(${t.recipientEmail}))`),
+    index('capsule_recipients_recipient_user_id_idx').on(t.recipientUserId),
+    index('capsule_recipients_recipient_email_idx').on(t.recipientEmail),
+  ],
+);
