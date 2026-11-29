@@ -1,0 +1,68 @@
+import { Controller, Get, INestApplication, Module } from '@nestjs/common';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.js';
+import { createApp } from '../src/app.js';
+import { ApiError } from '../src/common/api-error.js';
+
+// Test-only routes that throw, to drive the global error filter.
+@Controller('test-errors')
+class ThrowingController {
+  @Get('crash')
+  crash() {
+    throw new Error('secret internal detail');
+  }
+
+  @Get('api-error')
+  apiError() {
+    throw new ApiError(400, 'MISSING_FIELDS', 'Add a cover', ['cover']);
+  }
+}
+
+@Module({ imports: [AppModule], controllers: [ThrowingController] })
+class TestModule {}
+
+describe('API skeleton', () => {
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    process.env.CORS_ORIGINS = 'https://app.example.test';
+    app = await createApp(TestModule);
+    await app.init();
+  });
+
+  afterAll(() => app.close());
+
+  it('health answers 200 ok after reaching the database', async () => {
+    const res = await request(app.getHttpServer()).get('/health');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ status: 'ok' });
+  });
+
+  it('unknown route returns the one error shape', async () => {
+    const res = await request(app.getHttpServer()).get('/nope');
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: { code: 'NOT_FOUND', message: expect.any(String) } });
+  });
+
+  it('unexpected error returns 500 INTERNAL and hides its message', async () => {
+    const res = await request(app.getHttpServer()).get('/test-errors/crash');
+    expect(res.status).toBe(500);
+    expect(res.body.error.code).toBe('INTERNAL');
+    expect(JSON.stringify(res.body)).not.toContain('secret internal detail');
+  });
+
+  it('ApiError keeps its code and details', async () => {
+    const res = await request(app.getHttpServer()).get('/test-errors/api-error');
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: { code: 'MISSING_FIELDS', message: 'Add a cover', details: ['cover'] } });
+  });
+
+  it('CORS allows the app origin only', async () => {
+    const ok = await request(app.getHttpServer()).get('/health').set('Origin', 'https://app.example.test');
+    expect(ok.headers['access-control-allow-origin']).toBe('https://app.example.test');
+
+    const foreign = await request(app.getHttpServer()).get('/health').set('Origin', 'https://evil.example');
+    expect(foreign.headers['access-control-allow-origin']).toBeUndefined();
+  });
+});

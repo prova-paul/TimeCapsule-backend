@@ -4,7 +4,12 @@
 
 ## Architecture
 
-- **NestJS**, one module per feature: `auth`, `profile`, `capsules`, `photos`, `ai`, `notifications`, `jobs`, `health`. Inside a module: controller → service → Drizzle queries. No extra layers.
+- **NestJS**, one module per feature: `auth`, `profile`, `capsules`, `photos`, `ai`, `notifications`, `jobs`, `health`. Light Clean Architecture (ADR-0011) inside each module:
+  - `domain/`: entity types, pure rules (take `now` as an argument), ports as abstract classes for outside services only (R2, mail, OpenAI).
+  - `application/`: the service = use cases.
+  - `infrastructure/`: Drizzle repository (concrete class, no interface) and port adapters.
+  - `presentation/`: controller and DTOs.
+  - `src/common/`: auth guard, error filter, database, config. Dependencies point to `domain/`; a layer file exists only when it holds real code.
 - **PostgreSQL + Drizzle** (ADR-0006). Schema = TPRD §5. Check constraints named `ck_<table>__<column>__<rule>`. The `capsules_immutable` and `photos_limit` triggers live in custom SQL migrations.
 - **Access** (ADR-0009): every Capsule route goes through `CapsuleAccess` (member / can read content), using database `now()` only. Global auth guard; public routes: sign-up, login, verify, reset, health. DTOs whitelist client-writable fields; `status`, `unlock_at`, `capsule_time_zone`, `sealed_at`, `owner_id` and link columns are set only by server code. Hidden Capsules return 404 `CAPSULE_NOT_FOUND`.
 - **Auth** (ADR-0007): argon2id; 15-min JWT access token; 30-day rotating refresh token, hashed in Postgres, sent as `HttpOnly` `Secure` `SameSite=Strict` cookie; verify link 24 h, reset 1 h; rate-limited auth routes. Account emails over SMTP (Mailpit locally, Resend otherwise). Never email Recipients (ADR-0001).
@@ -13,11 +18,22 @@
 - **Errors** (ADR-0010): one global filter returns `{ "error": { "code", "message", "details"? } }` with the listed codes.
 - **API**: REST, camelCase JSON; `openapi.json` generated from the code and committed; CI fails if it is out of date.
 - **Secrets** (env only, never in the client): database URL, JWT secret, R2 keys, OpenAI key, SMTP, Sentry DSN.
-- **Hosting**: Render, always-on Docker service + Render Postgres, staging and production.
+- **Hosting**: Render always-on Docker service for the API; PostgreSQL on Supabase, one project per environment, database only (ADR-0012). Connect through the session pooler (port 5432, never 6543) with `sslmode=verify-full`. Data API off; every table migration revokes `anon`, `authenticated`, `service_role`. Tests never touch Supabase.
 
 ## Commands
 
-Created in ticket #1 (NestJS skeleton). Test database setup is decided there (O-5).
+ESM (`"type": "module"`, relative imports end in `.js`), Node 24, tests on Vitest + SWC.
+
+```bash
+docker compose up -d      # Postgres + Mailpit (O-5); or Postgres.app with a timecapsule_test db
+cp .env.example .env
+npm run dev               # build and start on :3000
+npm run typecheck
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/timecapsule_test npm test
+npm run openapi           # regenerate openapi.json and commit it; CI fails if stale
+```
+
+Errors: throw `ApiError(status, code, message, details?)` from `src/common/api-error.ts`; anything else becomes 500 `INTERNAL`.
 
 ## Testing: strict TDD, one ticket at a time
 

@@ -2,10 +2,11 @@
 
 | Ticket | Status | Tests | Notes |
 |---|---|---|---|
-| #1 Walking skeleton | Not started | — | NestJS app, Postgres, health route, CI job, Render deploy |
+| #1 Walking skeleton | Built, staging not set up | 5 passing (HTTP, real Postgres): health 200 after DB query; unknown route 404 `NOT_FOUND`; crash 500 `INTERNAL` with no leak; `ApiError` code + details; CORS app origin only | NestJS 12 ESM, Drizzle on `pg`, global error filter, `openapi.json` checked in CI, Dockerfile for Render. DB on Supabase (ADR-0012). Test DB: local Postgres or Compose (O-5) |
 
 ## Pending
-- #1: decide the test database setup (O-5).
+- #1: first staging deploy after the human steps below.
+- Drizzle migrations (drizzle-kit) arrive with the first table: the first one revokes default privileges from `anon`, `authenticated`, `service_role` (ADR-0012), and the deploy job gains a migrate step.
 
 ## Blockers
-- Staging needs Render service + Postgres, the API domain, and GitHub secrets/variables (human steps).
+- Staging needs (human steps): a Supabase project (Data API off, auto-expose off, SSL enforced, root cert downloaded); a Render Docker service (root `backend/`, auto-deploy off) with env `DATABASE_URL` (session pooler, see `.env.example`), `CORS_ORIGINS` and the cert as secret file `supabase-ca.crt`; the API domain; GitHub secret `RENDER_DEPLOY_HOOK_URL`.
