@@ -19,6 +19,7 @@
 | #25 Unlock notifications job | Built | 4 added (with the test-only `unlock_at` fixture): rerun gives one each, one row when Self-addressed, nothing before the Unlock Moment and none for a Pending Recipient, never writes capsules + run recorded | `notify-unlocked-capsules` every minute under `JobRunner` |
 | #26 Reminders job | Built | 5 added: sealed 3 days before → only `reminder_1d`, a week out → `reminder_7d` once on rerun, Reminders off → none but `sealed` kept, linked after the 7-day mark → skipped for that person, nothing once unlocked + run recorded | `create-reminders` every 15 min under `JobRunner`; test-only `setSealTimes` fixture |
 | #27 Scheduled-job health endpoint | Built; uptime monitor not chosen (O-3) | 3 added: 200 ok when all jobs fresh (no login), stalled unlock job → 503 with job names only, failed runs don't count and a fresh database is stale for all | `/health` reads the last successful `job_runs` per job (5 min / 30 min / 26 h); CI deploy wait accepts 200 or 503 |
+| #2 Production deploy with approval gate | Workflow written; infrastructure not set up | — (runs only on main with real environments) | `deploy-production` job: needs staging Playwright, `environment: production` (reviewer gate), migrate → Render hook → own web build with production vars → Cloudflare Pages |
 
 ## Pending
 - #1: first staging deploy after the human steps below.
@@ -30,4 +31,5 @@
 - Uptime monitor (O-3): poll `/health` every 5 min on production once chosen (human step).
 - Sentry: create the project; set `SENTRY_DSN` and `SENTRY_ENVIRONMENT` in Render (human step).
 - Staging secrets for #6: Render env `JWT_SECRET`, `APP_URL`, `SMTP_URL` (Resend SMTP), `MAIL_FROM`; GitHub `staging` secrets `DATABASE_URL` (session pooler, `sslrootcert=/tmp/supabase-ca.crt`) and `SUPABASE_CA_CERT` for the migrate step (human step).
+- Production (#2): GitHub `production` environment with a required reviewer and the same secrets/vars as staging but production values; separate Supabase project, Render service, R2 bucket and Cloudflare Pages project (human step).
 - Staging needs (human steps): a Supabase project (Data API off, auto-expose off, SSL enforced, root cert downloaded); a Render Docker service (root `backend/`, auto-deploy off) with env `DATABASE_URL` (session pooler, see `.env.example`), `CORS_ORIGINS` and the cert as secret file `supabase-ca.crt`; the API domain; GitHub secret `RENDER_DEPLOY_HOOK_URL`.
