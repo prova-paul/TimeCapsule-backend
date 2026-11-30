@@ -54,9 +54,9 @@ export class FakeGenerator extends MessageGenerator {
   }
 }
 
-export async function buildApp() {
+export async function buildApp<S extends FileStorage = FakeStorage>(opts: { storage?: S } = {}) {
   const mail = new FakeMail();
-  const storage = new FakeStorage();
+  const storage = (opts.storage ?? new FakeStorage()) as S;
   const generator = new FakeGenerator();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(MailSender)

@@ -1,6 +1,6 @@
 # Backend (NestJS)
 
-> Requirements: `../docs/implementation-spec.md` (apply TPRD §0 to any Supabase wording). Vocabulary: `../GLOSSARY.md`. Decisions: ADR-0006 – ADR-0010.
+> Requirements: `../docs/implementation-spec.md` (apply TPRD §0 to any Supabase wording). Vocabulary: `../GLOSSARY.md`. Decisions: ADR-0006 – ADR-0013.
 
 ## Architecture
 
@@ -12,21 +12,22 @@
   - `src/common/`: auth guard, error filter, database, config. Dependencies point to `domain/`; a layer file exists only when it holds real code.
 - **PostgreSQL + Drizzle** (ADR-0006). Schema = TPRD §5. Check constraints named `ck_<table>__<column>__<rule>`. The `capsules_immutable` and `photos_limit` triggers live in custom SQL migrations.
 - **Access** (ADR-0009): every Capsule route goes through `CapsuleAccess` (member / can read content), using database `now()` only. Global auth guard; public routes: sign-up, login, verify, reset, health. DTOs whitelist client-writable fields; `status`, `unlock_at`, `capsule_time_zone`, `sealed_at`, `owner_id` and link columns are set only by server code. Hidden Capsules return 404 `CAPSULE_NOT_FOUND`.
-- **Auth** (ADR-0007): argon2id; 15-min JWT access token; 30-day rotating refresh token, hashed in Postgres, sent as `HttpOnly` `Secure` `SameSite=Strict` cookie; verify link 24 h, reset 1 h; rate-limited auth routes. Account emails over SMTP (Mailpit locally, Resend otherwise). Never email Recipients (ADR-0001).
-- **Files** (ADR-0008): Cloudflare R2, one private bucket per environment; uploads through the API with all checks before storing; reads by 1-hour pre-signed URLs after the access check.
+- **Auth** (ADR-0007): argon2id; 15-min JWT access token; 30-day rotating refresh token, hashed in Postgres, sent as `HttpOnly` `Secure` `SameSite=Strict` cookie; verify link 24 h, reset 1 h; rate-limited auth routes. Account emails over SMTP (Mailpit; Resend once hosted). Never email Recipients (ADR-0001).
+- **Files** (ADR-0008, ADR-0013): local disk for the MVP, Cloudflare R2 later; uploads through the API with all checks before storing; reads by 1-hour pre-signed URLs after the access check.
 - **Jobs**: `@nestjs/schedule` in-process, one Postgres advisory lock per job, each run recorded in `job_runs` for `health`.
 - **Errors** (ADR-0010): one global filter returns `{ "error": { "code", "message", "details"? } }` with the listed codes.
 - **API**: REST, camelCase JSON; `openapi.json` generated from the code and committed; CI fails if it is out of date.
 - **Secrets** (env only, never in the client): database URL, JWT secret, R2 keys, OpenAI key, SMTP, Sentry DSN.
-- **Hosting**: Render always-on Docker service for the API; PostgreSQL on Supabase, one project per environment, database only (ADR-0012). Connect through the session pooler (port 5432, never 6543) with `sslmode=verify-full`. Data API off; every table migration revokes `anon`, `authenticated`, `service_role`. Tests never touch Supabase.
+- **Hosting**: none for the MVP; everything runs on localhost (ADR-0013). Local PostgreSQL, Mailpit for email, `LocalFileStorage` (disk + signed `/local-files/:key` URLs) unless `R2_BUCKET` is set, and `LocalSampleGenerator` unless `OPENAI_API_KEY` is set. Migrations must run on plain PostgreSQL. Later: Render for the API and Supabase as database only (ADR-0012: session pooler on 5432, `sslmode=verify-full`, Data API off; the `0001` lockdown migration is a no-op without Supabase's roles). Tests never touch Supabase.
 
 ## Commands
 
 ESM (`"type": "module"`, relative imports end in `.js`), Node 24, tests on Vitest + SWC.
 
 ```bash
-docker compose up -d      # Postgres + Mailpit (O-5); or Postgres.app with a timecapsule_test db
-cp .env.example .env
+docker compose up -d      # Postgres + Mailpit (O-5); or Postgres.app + `brew install mailpit && mailpit`
+cp .env.example .env      # Postgres.app: DATABASE_URL=postgres://localhost/timecapsule
+npm run db:migrate
 npm run dev               # build and start on :3000
 npm run typecheck
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/timecapsule_test npm test

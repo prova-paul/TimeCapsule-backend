@@ -22,10 +22,11 @@
 | #2 Production deploy with approval gate | Workflow written; infrastructure not set up | — (runs only on main with real environments) | `deploy-production` job: needs staging Playwright, `environment: production` (reviewer gate), migrate → Render hook → own web build with production vars → Cloudflare Pages |
 
 ## Pending
-- #1: first staging deploy after the human steps below.
+- Localhost-only MVP (ADR-0013): `LocalFileStorage` (disk + signed `/local-files/:key`) when `R2_BUCKET` is empty, `LocalSampleGenerator` when `OPENAI_API_KEY` is empty; 3 tests added in `local-files.spec.ts` (signed avatar read, forged/expired link refused, list/delete/path escape). Full stack checked on localhost.
+- Mailpit must be installed locally (`brew install mailpit`) or run via `docker compose`; sign-up returns 500 when no SMTP server listens.
 - Auth emails share one rate-limit text; "Too many emails sent" (spec) needs a separate signal if wanted.
 
-## Blockers
+## Deferred until hosting returns (ADR-0013; not blockers for the localhost MVP)
 - R2: create the bucket and an API token; set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` in Render; run `npm run r2:cors` once per environment with `CORS_ORIGINS` set (human step).
 - OpenAI: set `OPENAI_API_KEY` and `OPENAI_MODEL` in Render once O-2 picks the model (human step).
 - Uptime monitor (O-3): poll `/health` every 5 min on production once chosen (human step).
