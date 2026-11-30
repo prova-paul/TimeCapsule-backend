@@ -22,8 +22,8 @@ export class CapsulesService {
   ) {}
 
   private async toResponse({ recipientName, recipientEmail, isSelf, coverPath, canRead, message, ...rest }: NonNullable<CapsuleRow>) {
-    // Content (Photos) is readable by the Owner only while Draft here; unlocked reading comes with the gallery.
-    const photos = rest.status === 'draft' ? await this.capsules.photos(rest.id) : [];
+    // can_read_content gates Photos too: URLs are signed only after this check, never before the Unlock Moment.
+    const photos = canRead ? await this.capsules.photos(rest.id) : [];
     return {
       ...rest,
       message: canRead ? message : null, // can_read_content: server time alone decides

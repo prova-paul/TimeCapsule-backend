@@ -113,3 +113,31 @@ describe('Invite Message panel (#19)', () => {
     expect((await sam.get(`/capsules/${id}`)).body.ownerName).toBe('Rina Das');
   });
 });
+
+describe('Photo gallery after unlock (#21)', () => {
+  async function withPhoto() {
+    const [{ d }] = await query<{ d: string }>(`select to_char((now() at time zone 'Asia/Dhaka')::date + 30, 'YYYY-MM-DD') as d`);
+    const { body } = await rina.post('/capsules', { title: 'Trip', category: 'personal', message: 'Hi', openingDate: d });
+    await rina.upload(`/capsules/${body.id}/cover`, 'file', PNG, 'c.png');
+    const photo = (await rina.uploadPost(`/capsules/${body.id}/photos`, 'file', PNG, 'p.png')).body;
+    await rina.patch(`/capsules/${body.id}/photos/${photo.id}`, { caption: 'Sunrise at the top', description: 'Cold and worth it' });
+    await rina.post(`/capsules/${body.id}/recipient`, { recipientName: 'Sam', recipientEmail: 'sam@example.com' });
+    expect((await rina.post(`/capsules/${body.id}/seal`)).status).toBe(200);
+    return body.id as string;
+  }
+
+  it('Sealed photo: before the Unlock Moment no member gets a Photo or a link, the Owner included', async () => {
+    const id = await withPhoto();
+    for (const who of [rina, sam]) expect((await who.get(`/capsules/${id}`)).body.photos).toEqual([]);
+  });
+
+  it('Captions kept: after unlock both members get every Photo with caption, description and a 1-hour URL in one response', async () => {
+    const id = await withPhoto();
+    await moveUnlockAt(id, 'past');
+    for (const who of [rina, sam]) {
+      const [p] = (await who.get(`/capsules/${id}`)).body.photos;
+      expect(p).toMatchObject({ caption: 'Sunrise at the top', description: 'Cold and worth it' });
+      expect(p.url).toMatch(/^https:\/\/r2\.test\/.*expires=3600$/);
+    }
+  });
+});
