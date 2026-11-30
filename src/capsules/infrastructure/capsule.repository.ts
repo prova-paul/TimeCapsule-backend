@@ -65,6 +65,15 @@ export class CapsuleRepository {
     return row;
   }
 
+  /** Sets first_opened_at once, for the Recipient only and only after the Unlock Moment (G-3). */
+  async markOpened(id: string, userId: string) {
+    await this.db.execute(sql`
+      update capsule_recipients r set first_opened_at = now()
+      from capsules c
+      where c.id = r.capsule_id and r.capsule_id = ${id} and r.recipient_user_id = ${userId}
+        and r.first_opened_at is null and c.status = 'sealed' and now() >= c.unlock_at`);
+  }
+
   async serverNow() {
     const { rows } = await this.db.execute<{ now: Date }>(sql`select now() as now`);
     return rows[0].now;

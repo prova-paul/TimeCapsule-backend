@@ -72,3 +72,36 @@ describe('Capsule Details: Locked view (#16)', () => {
     expect(Math.abs(new Date(res.body.now).getTime() - Date.now())).toBeLessThan(5000);
   });
 });
+
+const firstOpened = async (id: string) =>
+  (await query<{ t: Date | null }>('select first_opened_at as t from capsule_recipients where capsule_id = $1', [id]))[0].t;
+
+describe('Unlock and read the Message (#17)', () => {
+  it('Unlock job stalled: once the Unlock Moment passes, Owner and Linked Recipient read the Message with no job run', async () => {
+    const id = await sealedToSam();
+    await moveUnlockAt(id, 'past');
+    expect(await query('select 1 from job_runs')).toHaveLength(0);
+    for (const who of [rina, sam]) expect((await who.get(`/capsules/${id}`)).body).toMatchObject({ unlocked: true, message: 'Dear Sam' });
+    expect((await query<{ status: string }>('select status::text from capsules where id = $1', [id]))[0].status).toBe('sealed'); // never stored as unlocked
+  });
+
+  it('Second view: the Recipient\'s first view sets first_opened_at once; a later view keeps it', async () => {
+    const id = await sealedToSam();
+    await moveUnlockAt(id, 'past');
+    expect((await sam.post(`/capsules/${id}/opened`)).status).toBe(204);
+    const first = await firstOpened(id);
+    expect(first).not.toBeNull();
+    await sam.post(`/capsules/${id}/opened`);
+    expect(await firstOpened(id)).toEqual(first);
+  });
+
+  it('the Owner viewing a Capsule addressed to someone else never sets it; nothing is set before the Unlock Moment (G-3)', async () => {
+    const id = await sealedToSam();
+    await sam.post(`/capsules/${id}/opened`);
+    expect(await firstOpened(id)).toBeNull();
+    await moveUnlockAt(id, 'past');
+    await rina.post(`/capsules/${id}/opened`);
+    expect(await firstOpened(id)).toBeNull();
+    expect((await eve.post(`/capsules/${id}/opened`)).status).toBe(404);
+  });
+});

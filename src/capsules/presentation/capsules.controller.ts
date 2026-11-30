@@ -108,6 +108,14 @@ export class CapsulesController {
     return this.capsules.seal(id, req.userId);
   }
 
+  /** Called by the client on the first view after unlock (spec: First opened is recorded). */
+  @Post(':id/opened')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  async opened(@Req() req: AuthedRequest, @Param('id') id: string) {
+    await this.capsules.markOpened(id, req.userId);
+  }
+
   @Put(':id/cover')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_IMAGE_BYTES, files: 1 } }))
   @ApiConsumes('multipart/form-data')

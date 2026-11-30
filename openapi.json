@@ -675,6 +675,29 @@
         ]
       }
     },
+    "/capsules/{id}/opened": {
+      "post": {
+        "operationId": "CapsulesController_opened",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Capsules"
+        ]
+      }
+    },
     "/capsules/{id}/cover": {
       "put": {
         "operationId": "CapsulesController_setCover",

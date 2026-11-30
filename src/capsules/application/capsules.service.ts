@@ -112,6 +112,12 @@ export class CapsulesService {
     return { items, nextCursor: rows.length > PAGE ? String(offset + PAGE) : null };
   }
 
+  /** Members only (same 404 otherwise); a no-op for the Owner of someone else's Capsule or before unlock. */
+  async markOpened(id: string, userId: string) {
+    await this.get(id, userId);
+    await this.capsules.markOpened(id, userId);
+  }
+
   serverTime() {
     return this.capsules.serverNow().then((now) => ({ now }));
   }
