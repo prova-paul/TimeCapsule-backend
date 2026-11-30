@@ -2,7 +2,10 @@ import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp, FakeMail, signedIn } from './app.js';
 import request from 'supertest';
-import { truncateAll } from './db.js';
+import { query, truncateAll } from './db.js';
+import { setSealTimes } from './time-travel.js';
+
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
 
 let app: INestApplication;
 let mail: FakeMail;
@@ -78,3 +81,41 @@ describe('Filter, sort and paginate', () => {
   });
 });
 
+
+/** Rina seals a Capsule to Sam (or herself), then the fixture places its Unlock Moment. */
+async function sealed(title: string, unlockIn: string, recipient: object = { recipientName: 'Sam', recipientEmail: 'sam@example.com' }) {
+  const [{ d }] = await query<{ d: string }>(`select to_char((now() at time zone 'Asia/Dhaka')::date + 60, 'YYYY-MM-DD') as d`);
+  const id = await draft({ title, category: 'personal', message: 'Hi', openingDate: d });
+  await rina.upload(`/capsules/${id}/cover`, 'file', PNG, 'c.png');
+  await rina.post(`/capsules/${id}/recipient`, recipient);
+  expect((await rina.post(`/capsules/${id}/seal`)).status).toBe(200);
+  await setSealTimes(id, '-1 day', unlockIn);
+  return id;
+}
+
+describe('Sealed states on the Timeline (#15)', () => {
+  it('a received non-draft Capsule appears for the Linked Recipient with role received', async () => {
+    await sealed('For Sam', '+60 days');
+    const [item] = (await sam.get('/timeline')).body.items;
+    expect(item).toMatchObject({ title: 'For Sam', role: 'received', displayStatus: 'sealed' });
+    expect((await rina.get('/timeline')).body.items[0]).toMatchObject({ role: 'created' });
+  });
+
+  it('Opens in 10 days: Upcoming; over 30 days: Sealed; past the Unlock Moment: Unlocked', async () => {
+    await sealed('ten days', '+10 days');
+    await sealed('two months', '+60 days');
+    await sealed('opened', '-1 minute');
+    const byTitle = Object.fromEntries((await rina.get('/timeline')).body.items.map((i: { title: string; displayStatus: string }) => [i.title, i.displayStatus]));
+    expect(byTitle).toEqual({ 'ten days': 'upcoming', 'two months': 'sealed', opened: 'unlocked' });
+  });
+
+  it('the status filter covers all four statuses', async () => {
+    await draft({ title: 'd' });
+    await sealed('u', '+10 days');
+    await sealed('s', '+60 days');
+    await sealed('o', '-1 minute');
+    for (const [status, title] of [['draft', 'd'], ['upcoming', 'u'], ['sealed', 's'], ['unlocked', 'o']]) {
+      expect(titles(await rina.get(`/timeline?status=${status}`))).toEqual([title]);
+    }
+  });
+});
