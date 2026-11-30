@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, or, sql } from 'drizzle-orm';
 import { DB, type Database } from '../../common/database.js';
 import { capsuleRecipients, capsules, messages, photos, profiles, users } from '../../common/schema.js';
 import type { DraftFields } from '../domain/capsule.js';
@@ -37,20 +37,37 @@ export type TimelineRow = {
   displayStatus: 'draft' | 'sealed' | 'upcoming' | 'unlocked';
 };
 
-export type CapsuleRow = Awaited<ReturnType<CapsuleRepository['findOwned']>>;
+export type CapsuleRow = Awaited<ReturnType<CapsuleRepository['findForMember']>>;
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 @Injectable()
 export class CapsuleRepository {
   constructor(@Inject(DB) private readonly db: Database) {}
 
-  async findOwned(id: string, ownerId: string) {
+  /**
+   * CapsuleAccess (ADR-0009): the Owner, or the Linked Recipient of a non-draft Capsule.
+   * `canRead` is can_read_content: (owner AND draft) OR (member AND sealed AND now() >= unlock_at), database clock only.
+   */
+  async findForMember(id: string, userId: string) {
     const [row] = await this.db
-      .select(columns)
+      .select({
+        ...columns,
+        isOwner: sql<boolean>`${capsules.ownerId} = ${userId}`,
+        unlocked: sql<boolean>`${capsules.status} = 'sealed' and now() >= ${capsules.unlockAt}`,
+        canRead: sql<boolean>`(${capsules.ownerId} = ${userId} and ${capsules.status} = 'draft') or (${capsules.status} = 'sealed' and now() >= ${capsules.unlockAt})`,
+      })
       .from(capsules)
       .leftJoin(capsuleRecipients, eq(capsuleRecipients.capsuleId, capsules.id))
-      .where(and(eq(capsules.id, id), eq(capsules.ownerId, ownerId)));
+      .where(and(
+        eq(capsules.id, id),
+        or(eq(capsules.ownerId, userId), and(eq(capsules.status, 'sealed'), eq(capsuleRecipients.recipientUserId, userId))),
+      ));
     return row;
+  }
+
+  async serverNow() {
+    const { rows } = await this.db.execute<{ now: Date }>(sql`select now() as now`);
+    return rows[0].now;
   }
 
   async create(ownerId: string, fields: DraftFields, message: string | undefined, aiAssisted?: boolean) {

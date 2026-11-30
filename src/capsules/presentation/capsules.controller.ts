@@ -35,7 +35,7 @@ export class RecipientDto {
 export class RecipientResponse {
   @ApiProperty() isSelf!: boolean;
   @ApiProperty() name!: string;
-  @ApiProperty() email!: string;
+  @ApiPropertyOptional({ nullable: true, description: 'Owner only (G-7)' }) email!: string | null;
 }
 
 export class DraftPhotoResponse {
@@ -61,6 +61,8 @@ export class CapsuleResponse {
   @ApiProperty({ type: [DraftPhotoResponse] }) photos!: DraftPhotoResponse[];
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;
+  @ApiProperty() isOwner!: boolean;
+  @ApiProperty({ description: 'Sealed and past the Unlock Moment, by the database clock' }) unlocked!: boolean;
 }
 
 export class SealResponse {
@@ -165,5 +167,21 @@ export class TimelineController {
   @ApiOkResponse({ type: TimelinePage })
   list(@Req() req: AuthedRequest, @Query() { cursor, ...q }: TimelineQueryDto): Promise<TimelinePage> {
     return this.capsules.timeline(req.userId, q, cursor);
+  }
+}
+
+export class ServerTime {
+  @ApiProperty() now!: Date;
+}
+
+/** The client keeps offset = serverNow − deviceNow for countdowns (spec: Countdown from a server-time offset). */
+@Controller('server-time')
+export class ServerTimeController {
+  constructor(private readonly capsules: CapsulesService) {}
+
+  @Get()
+  @ApiOkResponse({ type: ServerTime })
+  now(): Promise<ServerTime> {
+    return this.capsules.serverTime();
   }
 }

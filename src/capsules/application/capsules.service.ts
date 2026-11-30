@@ -21,14 +21,17 @@ export class CapsulesService {
     private readonly linking: RecipientLinking,
   ) {}
 
-  private async toResponse({ recipientName, recipientEmail, isSelf, coverPath, ...rest }: NonNullable<CapsuleRow>) {
+  private async toResponse({ recipientName, recipientEmail, isSelf, coverPath, canRead, message, ...rest }: NonNullable<CapsuleRow>) {
     // Content (Photos) is readable by the Owner only while Draft here; unlocked reading comes with the gallery.
     const photos = rest.status === 'draft' ? await this.capsules.photos(rest.id) : [];
     return {
       ...rest,
+      message: canRead ? message : null, // can_read_content: server time alone decides
+
       photos: await Promise.all(photos.map(async ({ storagePath, ...p }) => ({ ...p, url: await this.storage.signedGetUrl(storagePath) }))),
       coverUrl: coverPath ? await this.storage.signedGetUrl(coverPath) : null,
-      recipient: recipientEmail === null ? null : { isSelf: !!isSelf, name: recipientName!, email: recipientEmail },
+      // G-7: a Linked Recipient sees the name only; the Owner sees name and email.
+      recipient: recipientEmail === null ? null : { isSelf: !!isSelf, name: recipientName!, email: rest.isOwner ? recipientEmail : null },
     };
   }
 
@@ -37,7 +40,7 @@ export class CapsulesService {
   }
 
   async get(id: string, userId: string) {
-    const row = UUID.test(id) ? await this.capsules.findOwned(id, userId) : undefined;
+    const row = UUID.test(id) ? await this.capsules.findForMember(id, userId) : undefined;
     if (!row) throw notFound();
     return this.toResponse(row);
   }
@@ -107,6 +110,10 @@ export class CapsulesService {
       coverUrl: r.coverPath ? await this.storage.signedGetUrl(r.coverPath) : null,
     })));
     return { items, nextCursor: rows.length > PAGE ? String(offset + PAGE) : null };
+  }
+
+  serverTime() {
+    return this.capsules.serverNow().then((now) => ({ now }));
   }
 
   async clearRecipient(id: string, ownerId: string) {

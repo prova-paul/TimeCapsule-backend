@@ -742,6 +742,27 @@
         ]
       }
     },
+    "/server-time": {
+      "get": {
+        "operationId": "ServerTimeController_now",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerTime"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ServerTime"
+        ]
+      }
+    },
     "/capsules/{capsuleId}/photos": {
       "post": {
         "operationId": "PhotosController_add",
@@ -1074,13 +1095,14 @@
             "type": "string"
           },
           "email": {
-            "type": "string"
+            "type": "object",
+            "nullable": true,
+            "description": "Owner only (G-7)"
           }
         },
         "required": [
           "isSelf",
-          "name",
-          "email"
+          "name"
         ]
       },
       "DraftPhotoResponse": {
@@ -1186,6 +1208,13 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "isOwner": {
+            "type": "boolean"
+          },
+          "unlocked": {
+            "type": "boolean",
+            "description": "Sealed and past the Unlock Moment, by the database clock"
           }
         },
         "required": [
@@ -1193,7 +1222,9 @@
           "status",
           "photos",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "isOwner",
+          "unlocked"
         ]
       },
       "RecipientDto": {
@@ -1301,6 +1332,18 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "ServerTime": {
+        "type": "object",
+        "properties": {
+          "now": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "now"
         ]
       },
       "PhotoResponse": {
