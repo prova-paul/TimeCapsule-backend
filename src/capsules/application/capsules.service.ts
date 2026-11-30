@@ -118,6 +118,18 @@ export class CapsulesService {
     await this.capsules.markOpened(id, userId);
   }
 
+  /**
+   * Permanent delete (BR-02, G-10): Owner only (others get the same 404), second confirmation required,
+   * files first, then the row so child rows and Notifications cascade. Safe to retry: missing files are not an error.
+   */
+  async deletePermanently(id: string, userId: string, confirmPermanent?: boolean) {
+    const row = UUID.test(id) ? await this.capsules.findForMember(id, userId) : undefined;
+    if (!row?.isOwner) throw notFound();
+    if (confirmPermanent !== true) throw new ApiError(400, 'CONFIRMATION_REQUIRED', 'Confirm the permanent delete.');
+    for (const key of await this.capsules.fileKeys(id)) await this.storage.delete(key);
+    await this.capsules.withOwnedLocked(id, userId, (tx) => this.capsules.delete(tx, id));
+  }
+
   serverTime() {
     return this.capsules.serverNow().then((now) => ({ now }));
   }

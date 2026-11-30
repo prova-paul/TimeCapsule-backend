@@ -32,6 +32,10 @@ export class RecipientDto {
   recipientEmail?: string;
 }
 
+export class PermanentDeleteDto {
+  @IsOptional() @IsBoolean() confirmPermanent?: boolean;
+}
+
 export class RecipientResponse {
   @ApiProperty() isSelf!: boolean;
   @ApiProperty() name!: string;
@@ -106,6 +110,14 @@ export class CapsulesController {
   @ApiOkResponse({ type: SealResponse })
   seal(@Req() req: AuthedRequest, @Param('id') id: string): Promise<SealResponse> {
     return this.capsules.seal(id, req.userId);
+  }
+
+  /** Permanent delete of any of the Owner's Capsules, Sealed included, after a second confirmation. */
+  @Post(':id/delete-permanently')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  async deletePermanently(@Req() req: AuthedRequest, @Param('id') id: string, @Body() body: PermanentDeleteDto) {
+    await this.capsules.deletePermanently(id, req.userId, body?.confirmPermanent);
   }
 
   /** Called by the client on the first view after unlock (spec: First opened is recorded). */

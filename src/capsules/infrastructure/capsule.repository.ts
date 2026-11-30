@@ -74,6 +74,14 @@ export class CapsuleRepository {
         and r.first_opened_at is null and c.status = 'sealed' and now() >= c.unlock_at`);
   }
 
+  /** Every stored object of a Capsule: cover and Photos. */
+  async fileKeys(id: string) {
+    const { rows } = await this.db.execute<{ key: string }>(sql`
+      select cover_path as key from capsules where id = ${id} and cover_path is not null
+      union all select storage_path from photos where capsule_id = ${id}`);
+    return rows.map((r) => r.key);
+  }
+
   async serverNow() {
     const { rows } = await this.db.execute<{ now: Date }>(sql`select now() as now`);
     return rows[0].now;

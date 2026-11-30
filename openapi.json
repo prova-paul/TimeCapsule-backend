@@ -675,6 +675,39 @@
         ]
       }
     },
+    "/capsules/{id}/delete-permanently": {
+      "post": {
+        "operationId": "CapsulesController_deletePermanently",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PermanentDeleteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Capsules"
+        ]
+      }
+    },
     "/capsules/{id}/opened": {
       "post": {
         "operationId": "CapsulesController_opened",
@@ -1272,6 +1305,10 @@
           "status",
           "unlockAt"
         ]
+      },
+      "PermanentDeleteDto": {
+        "type": "object",
+        "properties": {}
       },
       "TimelineItem": {
         "type": "object",
