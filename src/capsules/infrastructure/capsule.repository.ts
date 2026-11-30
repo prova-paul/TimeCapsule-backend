@@ -53,6 +53,7 @@ export class CapsuleRepository {
       .select({
         ...columns,
         isOwner: sql<boolean>`${capsules.ownerId} = ${userId}`,
+        ownerName: sql<string>`(select p.full_name from profiles p where p.id = "capsules"."owner_id")`,
         unlocked: sql<boolean>`${capsules.status} = 'sealed' and now() >= ${capsules.unlockAt}`,
         canRead: sql<boolean>`(${capsules.ownerId} = ${userId} and ${capsules.status} = 'draft') or (${capsules.status} = 'sealed' and now() >= ${capsules.unlockAt})`,
       })

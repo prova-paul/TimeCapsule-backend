@@ -105,3 +105,11 @@ describe('Unlock and read the Message (#17)', () => {
     expect((await eve.post(`/capsules/${id}/opened`)).status).toBe(404);
   });
 });
+
+describe('Invite Message panel (#19)', () => {
+  it('Capsule Details carries the Owner name for the invite text', async () => {
+    const id = await sealedToSam();
+    expect((await rina.get(`/capsules/${id}`)).body.ownerName).toBe('Rina Das');
+    expect((await sam.get(`/capsules/${id}`)).body.ownerName).toBe('Rina Das');
+  });
+});

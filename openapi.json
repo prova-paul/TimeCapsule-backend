@@ -1268,6 +1268,10 @@
           "isOwner": {
             "type": "boolean"
           },
+          "ownerName": {
+            "type": "string",
+            "description": "For the Invite Message"
+          },
           "unlocked": {
             "type": "boolean",
             "description": "Sealed and past the Unlock Moment, by the database clock"
@@ -1280,6 +1284,7 @@
           "createdAt",
           "updatedAt",
           "isOwner",
+          "ownerName",
           "unlocked"
         ]
       },

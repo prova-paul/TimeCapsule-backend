@@ -66,6 +66,7 @@ export class CapsuleResponse {
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;
   @ApiProperty() isOwner!: boolean;
+  @ApiProperty({ description: 'For the Invite Message' }) ownerName!: string;
   @ApiProperty({ description: 'Sealed and past the Unlock Moment, by the database clock' }) unlocked!: boolean;
 }
 
