@@ -4,8 +4,9 @@ import { FileStorage } from '../../common/storage/file-storage.js';
 import { RecipientLinking } from '../../notifications/application/recipient-linking.js';
 import { requireImage } from '../../common/storage/image-type.js';
 import type { DraftFields } from '../domain/capsule.js';
-import { CapsuleRepository, type CapsuleRow } from '../infrastructure/capsule.repository.js';
+import { CapsuleRepository, type CapsuleRow, type TimelineQuery } from '../infrastructure/capsule.repository.js';
 
+const PAGE = 20;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Hidden and missing Capsules look the same on every path (ADR-0009).
 export const notFound = () => new ApiError(404, 'CAPSULE_NOT_FOUND', 'Capsule not found');
@@ -94,6 +95,18 @@ export class CapsulesService {
       await this.linking.linkForSeal(tx, id, ownerId);
     });
     return { status: sealed!.status, unlockAt: sealed!.unlock_at };
+  }
+
+  /** 20 cards per page; the cursor is the next offset (shortcut: offset paging, switch to keyset if Timelines grow large). */
+  async timeline(userId: string, q: TimelineQuery, cursor?: string) {
+    const offset = cursor ? Number(cursor) : 0;
+    const rows = await this.capsules.timeline(userId, q, offset, PAGE + 1);
+    const items = await Promise.all(rows.slice(0, PAGE).map(async (r) => ({
+      id: r.id, title: r.title, category: r.category, customLabel: r.customLabel, openingDate: r.openingDate,
+      unlockAt: r.unlockAt, createdAt: r.createdAt, role: r.role, displayStatus: r.displayStatus,
+      coverUrl: r.coverPath ? await this.storage.signedGetUrl(r.coverPath) : null,
+    })));
+    return { items, nextCursor: rows.length > PAGE ? String(offset + PAGE) : null };
   }
 
   async clearRecipient(id: string, ownerId: string) {

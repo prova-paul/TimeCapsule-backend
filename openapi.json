@@ -721,6 +721,27 @@
         ]
       }
     },
+    "/timeline": {
+      "get": {
+        "operationId": "TimelineController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelinePage"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Timeline"
+        ]
+      }
+    },
     "/capsules/{capsuleId}/photos": {
       "post": {
         "operationId": "PhotosController_add",
@@ -1196,6 +1217,90 @@
         "required": [
           "status",
           "unlockAt"
+        ]
+      },
+      "TimelineItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "object",
+            "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "celebration",
+              "relationship",
+              "other"
+            ],
+            "nullable": true
+          },
+          "customLabel": {
+            "type": "object",
+            "nullable": true
+          },
+          "openingDate": {
+            "type": "object",
+            "nullable": true,
+            "format": "date"
+          },
+          "unlockAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "created",
+              "received"
+            ]
+          },
+          "displayStatus": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "sealed",
+              "upcoming",
+              "unlocked"
+            ]
+          },
+          "coverUrl": {
+            "type": "object",
+            "nullable": true,
+            "description": "1-hour pre-signed URL"
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "role",
+          "displayStatus"
+        ]
+      },
+      "TimelinePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineItem"
+            }
+          },
+          "nextCursor": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items"
         ]
       },
       "PhotoResponse": {

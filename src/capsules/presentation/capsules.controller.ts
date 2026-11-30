@@ -1,8 +1,8 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsDateString, IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { IsBoolean, IsDateString, IsEmail, IsIn, IsNumberString, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import type { AuthedRequest } from '../../common/auth.guard.js';
 import { MAX_IMAGE_BYTES } from '../../common/storage/image-type.js';
 import { CapsulesService } from '../application/capsules.service.js';
@@ -127,5 +127,43 @@ export class CapsulesController {
   @ApiNoContentResponse()
   async delete(@Req() req: AuthedRequest, @Param('id') id: string) {
     await this.capsules.deleteDraft(id, req.userId);
+  }
+}
+
+export class TimelineQueryDto {
+  @IsOptional() @IsIn(['draft', 'sealed', 'upcoming', 'unlocked']) status?: 'draft' | 'sealed' | 'upcoming' | 'unlocked';
+  /** Custom Labels filter under "other". */
+  @IsOptional() @IsIn(CATEGORIES) category?: Category;
+  @IsOptional() @IsIn(['created', 'received']) role?: 'created' | 'received';
+  @IsOptional() @IsIn(['soonest', 'recent']) sort?: 'soonest' | 'recent';
+  @IsOptional() @IsNumberString({ no_symbols: true }) cursor?: string;
+}
+
+export class TimelineItem {
+  @ApiProperty() id!: string;
+  @ApiPropertyOptional({ nullable: true }) title!: string | null;
+  @ApiPropertyOptional({ enum: CATEGORIES, nullable: true }) category!: string | null;
+  @ApiPropertyOptional({ nullable: true }) customLabel!: string | null;
+  @ApiPropertyOptional({ nullable: true, format: 'date' }) openingDate!: string | null;
+  @ApiPropertyOptional({ nullable: true }) unlockAt!: Date | null;
+  @ApiProperty() createdAt!: Date;
+  @ApiProperty({ enum: ['created', 'received'] }) role!: string;
+  @ApiProperty({ enum: ['draft', 'sealed', 'upcoming', 'unlocked'] }) displayStatus!: string;
+  @ApiPropertyOptional({ nullable: true, description: '1-hour pre-signed URL' }) coverUrl!: string | null;
+}
+
+export class TimelinePage {
+  @ApiProperty({ type: [TimelineItem] }) items!: TimelineItem[];
+  @ApiPropertyOptional({ nullable: true }) nextCursor!: string | null;
+}
+
+@Controller('timeline')
+export class TimelineController {
+  constructor(private readonly capsules: CapsulesService) {}
+
+  @Get()
+  @ApiOkResponse({ type: TimelinePage })
+  list(@Req() req: AuthedRequest, @Query() { cursor, ...q }: TimelineQueryDto): Promise<TimelinePage> {
+    return this.capsules.timeline(req.userId, q, cursor);
   }
 }

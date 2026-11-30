@@ -25,6 +25,18 @@ const columns = {
   message: sql<string | null>`(select m.body from messages m where m.capsule_id = "capsules"."id" order by m.created_at limit 1)`,
 };
 
+export interface TimelineQuery {
+  status?: 'draft' | 'sealed' | 'upcoming' | 'unlocked';
+  category?: string;
+  role?: 'created' | 'received';
+  sort?: 'soonest' | 'recent';
+}
+export type TimelineRow = {
+  id: string; title: string | null; category: string | null; customLabel: string | null; openingDate: string | null;
+  unlockAt: Date | null; coverPath: string | null; createdAt: Date; role: 'created' | 'received';
+  displayStatus: 'draft' | 'sealed' | 'upcoming' | 'unlocked';
+};
+
 export type CapsuleRow = Awaited<ReturnType<CapsuleRepository['findOwned']>>;
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -130,6 +142,35 @@ export class CapsuleRepository {
 
   async clearRecipient(tx: Tx, capsuleId: string) {
     await tx.delete(capsuleRecipients).where(eq(capsuleRecipients.capsuleId, capsuleId));
+  }
+
+  /**
+   * Timeline contents (spec: memory-timeline): Capsules the user owns plus non-draft Capsules they receive.
+   * Display status uses the database clock only (ADR-0002, ADR-0009).
+   */
+  async timeline(userId: string, q: TimelineQuery, offset: number, limit: number) {
+    const order = q.sort === 'recent'
+      ? sql`c.created_at desc, c.id`
+      : sql`c.opening_date asc nulls last, c.created_at desc, c.id`;
+    const { rows } = await this.db.execute<TimelineRow>(sql`
+      select * from (
+        select c.id, c.title, c.category, c.custom_label as "customLabel", to_char(c.opening_date, 'YYYY-MM-DD') as "openingDate",
+               c.unlock_at as "unlockAt", c.cover_path as "coverPath", c.created_at as "createdAt", c.opening_date, c.created_at,
+               case when c.owner_id = ${userId} then 'created' else 'received' end as role,
+               case when c.status = 'draft' then 'draft'
+                    when now() >= c.unlock_at then 'unlocked'
+                    when c.unlock_at - now() <= interval '30 days' then 'upcoming'
+                    else 'sealed' end as "displayStatus"
+        from capsules c
+        left join capsule_recipients r on r.capsule_id = c.id
+        where c.owner_id = ${userId} or (c.status = 'sealed' and r.recipient_user_id = ${userId})
+      ) c
+      where (${q.status ?? null}::text is null or c."displayStatus" = ${q.status ?? null})
+        and (${q.category ?? null}::text is null or c.category::text = ${q.category ?? null})
+        and (${q.role ?? null}::text is null or c.role = ${q.role ?? null})
+      order by ${order}
+      offset ${offset} limit ${limit}`);
+    return rows;
   }
 
   async delete(tx: Tx, id: string) {
