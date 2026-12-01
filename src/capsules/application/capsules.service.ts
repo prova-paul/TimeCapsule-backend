@@ -106,10 +106,11 @@ export class CapsulesService {
     const rows = await this.capsules.timeline(userId, q, offset, PAGE + 1);
     const items = await Promise.all(rows.slice(0, PAGE).map(async (r) => ({
       id: r.id, title: r.title, category: r.category, customLabel: r.customLabel, openingDate: r.openingDate,
-      unlockAt: r.unlockAt, createdAt: r.createdAt, role: r.role, displayStatus: r.displayStatus,
+      unlockAt: r.unlockAt, createdAt: r.createdAt, role: r.role, displayStatus: r.displayStatus, senderName: r.senderName,
       coverUrl: r.coverPath ? await this.storage.signedGetUrl(r.coverPath) : null,
     })));
-    return { items, nextCursor: rows.length > PAGE ? String(offset + PAGE) : null };
+    const counts = await this.capsules.timelineCounts(userId, q);
+    return { items, nextCursor: rows.length > PAGE ? String(offset + PAGE) : null, counts };
   }
 
   /** Members only (same 404 otherwise); a no-op for the Owner of someone else's Capsule or before unlock. */

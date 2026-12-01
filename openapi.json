@@ -1372,6 +1372,11 @@
             "type": "object",
             "nullable": true,
             "description": "1-hour pre-signed URL"
+          },
+          "senderName": {
+            "type": "object",
+            "nullable": true,
+            "description": "The Owner's name on a received Capsule; null on my own"
           }
         },
         "required": [
@@ -1379,6 +1384,29 @@
           "createdAt",
           "role",
           "displayStatus"
+        ]
+      },
+      "TimelineCounts": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "number"
+          },
+          "sealed": {
+            "type": "number"
+          },
+          "upcoming": {
+            "type": "number"
+          },
+          "unlocked": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "draft",
+          "sealed",
+          "upcoming",
+          "unlocked"
         ]
       },
       "TimelinePage": {
@@ -1393,10 +1421,19 @@
           "nextCursor": {
             "type": "object",
             "nullable": true
+          },
+          "counts": {
+            "description": "Per Display Status for the same Category and role filters, ignoring the status filter",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TimelineCounts"
+              }
+            ]
           }
         },
         "required": [
-          "items"
+          "items",
+          "counts"
         ]
       },
       "ServerTime": {

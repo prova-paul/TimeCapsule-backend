@@ -119,3 +119,20 @@ describe('Sealed states on the Timeline (#15)', () => {
     }
   });
 });
+
+describe('Timeline for the mobile design: counts and sender', () => {
+  it('counts per status for the chosen Category and role, whatever the status filter', async () => {
+    await draft({ title: 'd', category: 'celebration' });
+    await sealed('u', '+10 days');
+    await sealed('o', '-1 minute');
+    const all = (await rina.get('/timeline?status=draft')).body;
+    expect(all.counts).toEqual({ draft: 1, sealed: 0, upcoming: 1, unlocked: 1 });
+    expect((await rina.get('/timeline?category=celebration')).body.counts).toEqual({ draft: 1, sealed: 0, upcoming: 0, unlocked: 0 });
+  });
+
+  it('a received Capsule names its Owner as the sender; my own do not', async () => {
+    await sealed('For Sam', '+60 days');
+    expect((await sam.get('/timeline')).body.items[0].senderName).toBe('Rina Das');
+    expect((await rina.get('/timeline')).body.items[0].senderName).toBeNull();
+  });
+});

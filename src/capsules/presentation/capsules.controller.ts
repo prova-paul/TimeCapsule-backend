@@ -173,11 +173,21 @@ export class TimelineItem {
   @ApiProperty({ enum: ['created', 'received'] }) role!: string;
   @ApiProperty({ enum: ['draft', 'sealed', 'upcoming', 'unlocked'] }) displayStatus!: string;
   @ApiPropertyOptional({ nullable: true, description: '1-hour pre-signed URL' }) coverUrl!: string | null;
+  @ApiPropertyOptional({ nullable: true, description: "The Owner's name on a received Capsule; null on my own" }) senderName!: string | null;
+}
+
+export class TimelineCounts {
+  @ApiProperty() draft!: number;
+  @ApiProperty() sealed!: number;
+  @ApiProperty() upcoming!: number;
+  @ApiProperty() unlocked!: number;
 }
 
 export class TimelinePage {
   @ApiProperty({ type: [TimelineItem] }) items!: TimelineItem[];
   @ApiPropertyOptional({ nullable: true }) nextCursor!: string | null;
+  @ApiProperty({ type: TimelineCounts, description: 'Per Display Status for the same Category and role filters, ignoring the status filter' })
+  counts!: TimelineCounts;
 }
 
 @Controller('timeline')

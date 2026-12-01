@@ -27,7 +27,7 @@
 | #19 Invite Message panel | Built | 1 added: Capsule Details carries `ownerName` for Owner and Recipient | `ownerName` on `GET /capsules/:id`; the invite text is built in the client (no email sent, ADR-0001) |
 | #21 Photo gallery after unlock | Built | 2 added: Sealed photo (no Photo and no URL before the Unlock Moment, Owner included; proved by removing the gate once), Captions kept (both members get caption, description and a 1-hour URL in one response after unlock) | Photos follow `canRead` in `GET /capsules/:id`: one batch of signed URLs per view, issued after the access check, never stored |
 | #2 Production deploy with approval gate | Workflow written; infrastructure not set up | — (runs only on main with real environments) | `deploy-production` job: needs staging Playwright, `environment: production` (reviewer gate), migrate → Render hook → own web build with production vars → Cloudflare Pages |
-
+| Timeline counts and sender (mobile demo) | Built | 3 added: per-status counts for the same Category and role whatever the status filter; a received Capsule names its Owner as `senderName`, own Capsules null; local AI sample says "An" before a vowel tone | `openapi.json` regenerated |
 ## Pending
 - Localhost-only MVP (ADR-0013): `LocalFileStorage` (disk + signed `/local-files/:key`) when `R2_BUCKET` is empty, `LocalSampleGenerator` when `OPENAI_API_KEY` is empty; 3 tests added in `local-files.spec.ts` (signed avatar read, forged/expired link refused, list/delete/path escape). Full stack checked on localhost.
 - Mailpit must be installed locally (`brew install mailpit`) or run via `docker compose`; sign-up returns 500 when no SMTP server listens.

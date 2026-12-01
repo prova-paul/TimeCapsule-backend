@@ -34,7 +34,7 @@ export interface TimelineQuery {
 export type TimelineRow = {
   id: string; title: string | null; category: string | null; customLabel: string | null; openingDate: string | null;
   unlockAt: Date | null; coverPath: string | null; createdAt: Date; role: 'created' | 'received';
-  displayStatus: 'draft' | 'sealed' | 'upcoming' | 'unlocked';
+  displayStatus: 'draft' | 'sealed' | 'upcoming' | 'unlocked'; senderName: string | null;
 };
 
 export type CapsuleRow = Awaited<ReturnType<CapsuleRepository['findForMember']>>;
@@ -183,29 +183,50 @@ export class CapsuleRepository {
    * Timeline contents (spec: memory-timeline): Capsules the user owns plus non-draft Capsules they receive.
    * Display status uses the database clock only (ADR-0002, ADR-0009).
    */
-  async timeline(userId: string, q: TimelineQuery, offset: number, limit: number) {
-    const order = q.sort === 'recent'
-      ? sql`c.created_at desc, c.id`
-      : sql`c.opening_date asc nulls last, c.created_at desc, c.id`;
-    const { rows } = await this.db.execute<TimelineRow>(sql`
-      select * from (
+  /** Every Capsule the user may list, with role, sender and Display Status from the database clock. */
+  private members(userId: string) {
+    return sql`
         select c.id, c.title, c.category, c.custom_label as "customLabel", to_char(c.opening_date, 'YYYY-MM-DD') as "openingDate",
                c.unlock_at as "unlockAt", c.cover_path as "coverPath", c.created_at as "createdAt", c.opening_date, c.created_at,
                case when c.owner_id = ${userId} then 'created' else 'received' end as role,
+               case when c.owner_id = ${userId} then null
+                    else (select p.full_name from profiles p where p.id = c.owner_id) end as "senderName",
                case when c.status = 'draft' then 'draft'
                     when now() >= c.unlock_at then 'unlocked'
                     when c.unlock_at - now() <= interval '30 days' then 'upcoming'
                     else 'sealed' end as "displayStatus"
         from capsules c
         left join capsule_recipients r on r.capsule_id = c.id
-        where c.owner_id = ${userId} or (c.status = 'sealed' and r.recipient_user_id = ${userId})
-      ) c
+        where c.owner_id = ${userId} or (c.status = 'sealed' and r.recipient_user_id = ${userId})`;
+  }
+
+  private matches(q: TimelineQuery) {
+    return sql`(${q.category ?? null}::text is null or c.category::text = ${q.category ?? null})
+        and (${q.role ?? null}::text is null or c.role = ${q.role ?? null})`;
+  }
+
+  async timeline(userId: string, q: TimelineQuery, offset: number, limit: number) {
+    const order = q.sort === 'recent'
+      ? sql`c.created_at desc, c.id`
+      : sql`c.opening_date asc nulls last, c.created_at desc, c.id`;
+    const { rows } = await this.db.execute<TimelineRow>(sql`
+      select * from (${this.members(userId)}) c
       where (${q.status ?? null}::text is null or c."displayStatus" = ${q.status ?? null})
-        and (${q.category ?? null}::text is null or c.category::text = ${q.category ?? null})
-        and (${q.role ?? null}::text is null or c.role = ${q.role ?? null})
+        and ${this.matches(q)}
       order by ${order}
       offset ${offset} limit ${limit}`);
     return rows;
+  }
+
+  /** Per Display Status, for the same Category and role filters; the status filter is ignored. */
+  async timelineCounts(userId: string, q: TimelineQuery) {
+    const { rows } = await this.db.execute<{ displayStatus: string; n: number }>(sql`
+      select c."displayStatus", count(*)::int as n from (${this.members(userId)}) c
+      where ${this.matches(q)}
+      group by c."displayStatus"`);
+    const counts = { draft: 0, sealed: 0, upcoming: 0, unlocked: 0 };
+    for (const r of rows) counts[r.displayStatus as keyof typeof counts] = r.n;
+    return counts;
   }
 
   async delete(tx: Tx, id: string) {
