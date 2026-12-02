@@ -17,6 +17,12 @@ describe('Where files are stored', () => {
     expect(filesOrigin(env)).toBe('https://ref.storage.supabase.co');
   });
 
+  it('values pasted with a trailing space or new line still sign correctly', () => {
+    const env = { R2_BUCKET: 'tc\n', S3_ENDPOINT: ' https://ref.storage.supabase.co/storage/v1/s3\n', S3_REGION: 'ap-southeast-1 \n' };
+    expect(s3Options(env)).toMatchObject({ region: 'ap-southeast-1', endpoint: 'https://ref.storage.supabase.co/storage/v1/s3' });
+    expect(filesOrigin(env)).toBe('https://ref.storage.supabase.co');
+  });
+
   it('local disk (no bucket): no outside file host', () => {
     expect(filesOrigin({})).toBe('');
   });
