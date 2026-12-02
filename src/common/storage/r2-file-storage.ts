@@ -9,7 +9,14 @@ const need = (env: Env, name: string) => env[name] || requireEnv(name);
 /** R2 (ADR-0008), or any S3-compatible store such as Supabase Storage when S3_ENDPOINT is set (ADR-0016). */
 export const s3Options = (env: Env = process.env) =>
   env.S3_ENDPOINT
-    ? { region: need(env, 'S3_REGION'), endpoint: env.S3_ENDPOINT, forcePathStyle: true }
+    ? {
+        region: need(env, 'S3_REGION'),
+        endpoint: env.S3_ENDPOINT,
+        forcePathStyle: true,
+        // Supabase Storage rejects the SDK's default CRC32 upload checksums.
+        requestChecksumCalculation: 'WHEN_REQUIRED' as const,
+        responseChecksumValidation: 'WHEN_REQUIRED' as const,
+      }
     : { region: 'auto', endpoint: `https://${need(env, 'R2_ACCOUNT_ID')}.r2.cloudflarestorage.com` };
 
 /** The host signed file URLs point at, for the web app's CSP; empty when files stay on local disk. */

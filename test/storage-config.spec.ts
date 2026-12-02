@@ -12,6 +12,8 @@ describe('Where files are stored', () => {
   it('Supabase Storage: its S3 endpoint with path-style URLs and the project region', () => {
     const env = { R2_BUCKET: 'tc', S3_ENDPOINT: 'https://ref.storage.supabase.co/storage/v1/s3', S3_REGION: 'ap-southeast-1' };
     expect(s3Options(env)).toMatchObject({ region: 'ap-southeast-1', endpoint: env.S3_ENDPOINT, forcePathStyle: true });
+    // Non-AWS stores reject the SDK's default upload checksums; only send them when an operation needs them.
+    expect(s3Options(env)).toMatchObject({ requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED' });
     expect(filesOrigin(env)).toBe('https://ref.storage.supabase.co');
   });
 
