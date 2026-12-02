@@ -41,3 +41,9 @@
 - Staging secrets for #6: Render env `JWT_SECRET`, `APP_URL`, `SMTP_URL` (Resend SMTP), `MAIL_FROM`; GitHub `staging` secrets `DATABASE_URL` (session pooler, `sslrootcert=/tmp/supabase-ca.crt`) and `SUPABASE_CA_CERT` for the migrate step (human step).
 - Production (#2): GitHub `production` environment with a required reviewer and the same secrets/vars as staging but production values; separate Supabase project, Render service, R2 bucket and Cloudflare Pages project (human step).
 - Staging needs (human steps): a Supabase project (Data API off, auto-expose off, SSL enforced, root cert downloaded); a Render Docker service (root `backend/`, auto-deploy off) with env `DATABASE_URL` (session pooler, see `.env.example`), `CORS_ORIGINS` and the cert as secret file `supabase-ca.crt`; the API domain; GitHub secret `RENDER_DEPLOY_HOOK_URL`.
+
+## Native clients (ADR-0015, 1 Dec 2026)
+- `X-Client: native`: login, refresh and password change return `refreshToken` in the body (no cookie); refresh and logout take it from the body. Web unchanged. 6 tests added in `test/auth.spec.ts`; full suite 166 passed. `openapi.json` regenerated.
+
+## Hosting (ADR-0016, 2 Dec 2026)
+- `WEB_DIR` set: the API serves the web build at `/` (deep links get `index.html`), the web `_headers` on non-API responses (R2 bucket host filled in), every route under `/api`, refresh cookie on `/api/auth`. 4 tests in `test/web-hosting.spec.ts`; full suite 170 passed. Repo-root `Dockerfile` replaces `backend/Dockerfile`; migrations run at container start. Production image checked locally against Postgres.app and Mailpit.

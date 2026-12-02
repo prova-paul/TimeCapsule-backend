@@ -157,6 +157,62 @@ describe('Session handling', () => {
   });
 });
 
+describe('Native clients keep the refresh token in the body (ADR-0015)', () => {
+  const native = (req: request.Test) => req.set('X-Client', 'native');
+  async function nativeUser(email: string) {
+    await signUp(email);
+    await verify(email);
+    const res = await native(login(email));
+    return { res, access: res.body.accessToken as string, refresh: res.body.refreshToken as string };
+  }
+
+  it('web login never puts the refresh token in the body', async () => {
+    await signUp('a@example.com');
+    await verify('a@example.com');
+    expect((await login('a@example.com')).body.refreshToken).toBeUndefined();
+  });
+
+  it('native login returns the refresh token in the body and sets no cookie', async () => {
+    const { res, refresh } = await nativeUser('a@example.com');
+    expect(res.status).toBe(200);
+    expect(refresh).toBeTruthy();
+    expect(cookieOf(res)).toBeUndefined();
+  });
+
+  it('native refresh rotates the body token; reusing the old one fails', async () => {
+    const { refresh } = await nativeUser('a@example.com');
+    const r1 = await native(http().post('/auth/refresh')).send({ refreshToken: refresh });
+    expect(r1.status).toBe(200);
+    expect(r1.body.accessToken).toBeTruthy();
+    expect(r1.body.refreshToken).toBeTruthy();
+    expect(r1.body.refreshToken).not.toBe(refresh);
+    expect(cookieOf(r1)).toBeUndefined();
+    expect((await native(http().post('/auth/refresh')).send({ refreshToken: refresh })).status).toBe(401);
+  });
+
+  it('native refresh without a token fails like the web one', async () => {
+    const res = await native(http().post('/auth/refresh')).send({});
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('SESSION_EXPIRED');
+  });
+
+  it('native log out revokes the body token', async () => {
+    const { refresh } = await nativeUser('a@example.com');
+    expect((await native(http().post('/auth/logout')).send({ refreshToken: refresh })).status).toBe(204);
+    expect((await native(http().post('/auth/refresh')).send({ refreshToken: refresh })).status).toBe(401);
+  });
+
+  it('native password change returns the new refresh token in the body', async () => {
+    const { access, refresh } = await nativeUser('a@example.com');
+    const res = await native(http().post('/auth/password').set('Authorization', `Bearer ${access}`)).send({ currentPassword: PASSWORD, newPassword: 'newsecret123' });
+    expect(res.status).toBe(200);
+    expect(res.body.refreshToken).toBeTruthy();
+    expect(cookieOf(res)).toBeUndefined();
+    expect((await native(http().post('/auth/refresh')).send({ refreshToken: refresh })).status).toBe(401);
+    expect((await native(http().post('/auth/refresh')).send({ refreshToken: res.body.refreshToken })).status).toBe(200);
+  });
+});
+
 describe('Database lockdown (ADR-0012)', () => {
   it.skipIf(!process.env.CREATE_SUPABASE_ROLES)('Supabase API roles cannot read any table', async () => {
     const [row] = await query<{ ok: boolean }>(

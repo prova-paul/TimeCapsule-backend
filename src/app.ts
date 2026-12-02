@@ -6,6 +6,7 @@ import { AppModule } from './app.module.js';
 import { ApiError } from './common/api-error.js';
 import { ErrorFilter } from './common/error.filter.js';
 import { initReporting } from './common/reporting.js';
+import { serveWebApp } from './common/web-hosting.js';
 
 /** Global wiring shared by the server and the tests. */
 export function configureApp<T extends INestApplication>(app: T): T {
@@ -22,6 +23,7 @@ export function configureApp<T extends INestApplication>(app: T): T {
     }),
   );
   app.useGlobalFilters(new ErrorFilter());
+  if (process.env.WEB_DIR) serveWebApp(app as unknown as NestExpressApplication, process.env.WEB_DIR);
   return app;
 }
 

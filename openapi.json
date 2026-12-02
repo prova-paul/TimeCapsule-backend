@@ -59,7 +59,17 @@
     "/auth/sign-up": {
       "post": {
         "operationId": "AuthController_signUp",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Client",
+            "in": "header",
+            "description": "`native` for Android/iOS (ADR-0015)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -83,7 +93,17 @@
     "/auth/verify": {
       "post": {
         "operationId": "AuthController_verify",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Client",
+            "in": "header",
+            "description": "`native` for Android/iOS (ADR-0015)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -107,7 +127,17 @@
     "/auth/forgot": {
       "post": {
         "operationId": "AuthController_forgot",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Client",
+            "in": "header",
+            "description": "`native` for Android/iOS (ADR-0015)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -131,7 +161,17 @@
     "/auth/reset": {
       "post": {
         "operationId": "AuthController_reset",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Client",
+            "in": "header",
+            "description": "`native` for Android/iOS (ADR-0015)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -155,7 +195,17 @@
     "/auth/login": {
       "post": {
         "operationId": "AuthController_login",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Client",
+            "in": "header",
+            "description": "`native` for Android/iOS (ADR-0015)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -186,7 +236,27 @@
     "/auth/refresh": {
       "post": {
         "operationId": "AuthController_refresh",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Client",
+            "in": "header",
+            "description": "`native` for Android/iOS (ADR-0015)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshTokenDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -207,7 +277,17 @@
     "/auth/password": {
       "post": {
         "operationId": "AuthController_changePassword",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Client",
+            "in": "header",
+            "description": "`native` for Android/iOS (ADR-0015)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -238,7 +318,27 @@
     "/auth/logout": {
       "post": {
         "operationId": "AuthController_logout",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Client",
+            "in": "header",
+            "description": "`native` for Android/iOS (ADR-0015)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshTokenDto"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": ""
@@ -1012,11 +1112,18 @@
         "properties": {
           "accessToken": {
             "type": "string"
+          },
+          "refreshToken": {
+            "type": "string"
           }
         },
         "required": [
           "accessToken"
         ]
+      },
+      "RefreshTokenDto": {
+        "type": "object",
+        "properties": {}
       },
       "ChangePasswordDto": {
         "type": "object",

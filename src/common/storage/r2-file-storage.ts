@@ -3,10 +3,22 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { requireEnv } from '../config.js';
 import { FileStorage } from './file-storage.js';
 
+type Env = Record<string, string | undefined>;
+const need = (env: Env, name: string) => env[name] || requireEnv(name);
+
+/** R2 (ADR-0008), or any S3-compatible store such as Supabase Storage when S3_ENDPOINT is set (ADR-0016). */
+export const s3Options = (env: Env = process.env) =>
+  env.S3_ENDPOINT
+    ? { region: need(env, 'S3_REGION'), endpoint: env.S3_ENDPOINT, forcePathStyle: true }
+    : { region: 'auto', endpoint: `https://${need(env, 'R2_ACCOUNT_ID')}.r2.cloudflarestorage.com` };
+
+/** The host signed file URLs point at, for the web app's CSP; empty when files stay on local disk. */
+export const filesOrigin = (env: Env = process.env) =>
+  !env.R2_BUCKET ? '' : env.S3_ENDPOINT ? new URL(env.S3_ENDPOINT).origin : `https://${env.R2_BUCKET}.${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`;
+
 export const r2Client = () =>
   new S3Client({
-    region: 'auto',
-    endpoint: `https://${requireEnv('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com`,
+    ...s3Options(),
     credentials: { accessKeyId: requireEnv('R2_ACCESS_KEY_ID'), secretAccessKey: requireEnv('R2_SECRET_ACCESS_KEY') },
   });
 
