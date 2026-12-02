@@ -77,8 +77,16 @@ describe('seal validates and seals atomically', () => {
   });
 });
 
-describe('Opening Date range', () => {
-  for (const [name, days] of [['Today chosen', 0], ['Stale draft date', -30], ['More than 10 years', 3654]] as const) {
+/** The Dhaka date and HH:MM that is [minutes] from now (crosses midnight correctly). */
+const dhakaMoment = async (minutes: number) =>
+  (await query<{ date: string; time: string }>(
+    `select to_char(now() at time zone 'Asia/Dhaka' + make_interval(mins => $1::int), 'YYYY-MM-DD') as date,
+            to_char(now() at time zone 'Asia/Dhaka' + make_interval(mins => $1::int), 'HH24:MI') as time`,
+    [minutes],
+  ))[0];
+
+describe('Opening Date and Time range: any future moment up to 10 years', () => {
+  for (const [name, days] of [['Today with no time (midnight has passed)', 0], ['Stale draft date', -30], ['More than 10 years', 3654]] as const) {
     it(`${name}: INVALID_OPENING_DATE`, async () => {
       const id = await completeDraft(undefined, await dhakaDate(days));
       const res = await seal(id);
@@ -87,8 +95,31 @@ describe('Opening Date range', () => {
     });
   }
 
+  it('a time earlier today (already passed): INVALID_OPENING_DATE', async () => {
+    const past = await dhakaMoment(-10);
+    const id = await completeDraft(undefined, past.date);
+    await rina.patch(`/capsules/${id}`, { openingTime: past.time });
+    expect((await seal(id)).body.error.code).toBe('INVALID_OPENING_DATE');
+  });
+
+  it('a few minutes from now is allowed', async () => {
+    const soon = await dhakaMoment(10);
+    const id = await completeDraft(undefined, soon.date);
+    await rina.patch(`/capsules/${id}`, { openingTime: soon.time });
+    expect((await seal(id)).status).toBe(200);
+  });
+
   it('tomorrow in the Home Time Zone is allowed', async () => {
     expect((await seal(await completeDraft(undefined, await dhakaDate(1)))).status).toBe(200);
+  });
+});
+
+describe('Opening Time on a Draft', () => {
+  it('is saved as HH:MM, can be cleared, and must be a real time', async () => {
+    const id = await completeDraft();
+    expect((await rina.patch(`/capsules/${id}`, { openingTime: '09:37' })).body.openingTime).toBe('09:37');
+    expect((await rina.patch(`/capsules/${id}`, { openingTime: '25:00' })).body.error.code).toBe('VALIDATION');
+    expect((await rina.patch(`/capsules/${id}`, { openingTime: null })).body.openingTime).toBeNull();
   });
 });
 
@@ -105,6 +136,19 @@ describe('Unlock Moment computed and frozen at sealing', () => {
     expect(ok).toBe(true);
     const [{ utc }] = await query<{ utc: string }>(`select to_char(('2027-03-01'::date)::timestamp at time zone 'Asia/Dhaka' at time zone 'UTC', 'YYYY-MM-DD HH24:MI') as utc`);
     expect(utc).toBe('2027-02-28 18:00');
+  });
+
+  it('with an Opening Time: 1 March 2027 09:37 in Dhaka unlocks at 03:37 UTC', async () => {
+    const id = await completeDraft();
+    await rina.patch(`/capsules/${id}`, { openingTime: '09:37' });
+    await seal(id);
+    const [{ ok }] = await query<{ ok: boolean }>(
+      `select unlock_at = (opening_date + opening_time)::timestamp at time zone 'Asia/Dhaka' as ok from capsules where id = $1`,
+      [id],
+    );
+    expect(ok).toBe(true);
+    const [{ utc }] = await query<{ utc: string }>(`select to_char(('2027-03-01'::date + '09:37'::time)::timestamp at time zone 'Asia/Dhaka' at time zone 'UTC', 'YYYY-MM-DD HH24:MI') as utc`);
+    expect(utc).toBe('2027-03-01 03:37');
   });
 
   it('a later Home Time Zone change does not move it', async () => {

@@ -11,6 +11,7 @@ const columns = {
   category: capsules.category,
   customLabel: capsules.customLabel,
   openingDate: capsules.openingDate,
+  openingTime: sql<string | null>`to_char("capsules"."opening_time", 'HH24:MI')`,
   unlockAt: capsules.unlockAt,
   capsuleTimeZone: capsules.capsuleTimeZone,
   sealedAt: capsules.sealedAt,
@@ -32,7 +33,7 @@ export interface TimelineQuery {
   sort?: 'soonest' | 'recent';
 }
 export type TimelineRow = {
-  id: string; title: string | null; category: string | null; customLabel: string | null; openingDate: string | null;
+  id: string; title: string | null; category: string | null; customLabel: string | null; openingDate: string | null; openingTime: string | null;
   unlockAt: Date | null; coverPath: string | null; createdAt: Date; role: 'created' | 'received';
   displayStatus: 'draft' | 'sealed' | 'upcoming' | 'unlocked'; senderName: string | null;
 };
@@ -132,9 +133,9 @@ export class CapsuleRepository {
              exists (select 1 from messages m where m.capsule_id = c.id and btrim(m.body) <> '') as has_message,
              r.capsule_id is not null as has_recipient, r.is_self, r.recipient_email,
              u.email as owner_email, p.home_time_zone,
-             -- Opening Date: today + 1 day to today + 10 years, "today" in the Owner's Home Time Zone (TPRD §7.5).
-             c.opening_date between (now() at time zone p.home_time_zone)::date + 1
-                                and ((now() at time zone p.home_time_zone)::date + interval '10 years')::date as date_ok
+             -- Any future moment up to 10 years ahead, in the Owner's Home Time Zone (TPRD §7.5, ADR-0017).
+             (c.opening_date + coalesce(c.opening_time, time '00:00'))::timestamp at time zone p.home_time_zone > now()
+               and c.opening_date <= ((now() at time zone p.home_time_zone)::date + interval '10 years')::date as date_ok
       from capsules c
       join profiles p on p.id = c.owner_id
       join users u on u.id = c.owner_id
@@ -143,11 +144,11 @@ export class CapsuleRepository {
     return rows[0];
   }
 
-  /** Freezes the zone and computes the Unlock Moment (local midnight). */
+  /** Freezes the zone and computes the Unlock Moment (Opening Date + Time, local; midnight when no time). */
   async seal(tx: Tx, id: string) {
     const { rows } = await tx.execute<{ status: string; unlock_at: Date }>(sql`
       update capsules c set status = 'sealed', sealed_at = now(), capsule_time_zone = p.home_time_zone,
-             unlock_at = c.opening_date::timestamp at time zone p.home_time_zone, updated_at = now()
+             unlock_at = (c.opening_date + coalesce(c.opening_time, time '00:00'))::timestamp at time zone p.home_time_zone, updated_at = now()
       from profiles p where p.id = c.owner_id and c.id = ${id}
       returning c.status, c.unlock_at`);
     return rows[0];
@@ -186,7 +187,7 @@ export class CapsuleRepository {
   /** Every Capsule the user may list, with role, sender and Display Status from the database clock. */
   private members(userId: string) {
     return sql`
-        select c.id, c.title, c.category, c.custom_label as "customLabel", to_char(c.opening_date, 'YYYY-MM-DD') as "openingDate",
+        select c.id, c.title, c.category, c.custom_label as "customLabel", to_char(c.opening_date, 'YYYY-MM-DD') as "openingDate", to_char(c.opening_time, 'HH24:MI') as "openingTime",
                c.unlock_at as "unlockAt", c.cover_path as "coverPath", c.created_at as "createdAt", c.opening_date, c.created_at,
                case when c.owner_id = ${userId} then 'created' else 'received' end as role,
                case when c.owner_id = ${userId} then null

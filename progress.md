@@ -47,3 +47,6 @@
 
 ## Hosting (ADR-0016, 2 Dec 2026)
 - `WEB_DIR` set: the API serves the web build at `/` (deep links get `index.html`), the web `_headers` on non-API responses (R2 bucket host filled in), every route under `/api`, refresh cookie on `/api/auth`. 4 tests in `test/web-hosting.spec.ts`; full suite 170 passed. Repo-root `Dockerfile` replaces `backend/Dockerfile`; migrations run at container start. Production image checked locally against Postgres.app and Mailpit.
+
+## Opening Time (ADR-0017, 2 Dec 2026)
+- `capsules.opening_time` (migration 0011, null = midnight); Draft `openingTime` (HH:MM, validated); seal accepts any future moment up to 10 years; `unlock_at` = date + time in the Home Time Zone; timeline returns `openingTime`. Tests: 4 added/changed in `seal.spec.ts` (seen failing first; the past-time rule proven by breaking it); suite 178 passed; `openapi.json` regenerated.

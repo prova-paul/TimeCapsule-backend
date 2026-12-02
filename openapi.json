@@ -1328,6 +1328,11 @@
             "nullable": true,
             "format": "date"
           },
+          "openingTime": {
+            "type": "object",
+            "nullable": true,
+            "description": "HH:MM; null = midnight"
+          },
           "unlockAt": {
             "type": "object",
             "nullable": true
@@ -1450,6 +1455,11 @@
             "type": "object",
             "nullable": true,
             "format": "date"
+          },
+          "openingTime": {
+            "type": "object",
+            "nullable": true,
+            "description": "HH:MM; null = midnight"
           },
           "unlockAt": {
             "type": "object",

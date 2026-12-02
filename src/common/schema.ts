@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, date, index, integer, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, date, index, integer, pgEnum, pgTable, text, time, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 
 // Schema contract: TPRD §5. Check constraints are named ck_<table>__<column>__<rule> (ADR-0010).
 
@@ -72,6 +72,7 @@ export const capsules = pgTable(
     customLabel: text('custom_label'),
     coverPath: text('cover_path'),
     openingDate: date('opening_date'),
+    openingTime: time('opening_time'), // null = midnight (ADR-0017)
     unlockAt: timestamp('unlock_at', { withTimezone: true }),
     capsuleTimeZone: text('capsule_time_zone'),
     status: capsuleStatus('status').notNull().default('draft'),

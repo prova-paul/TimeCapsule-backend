@@ -92,7 +92,7 @@ export class CapsulesService {
         throw new ApiError(400, 'RECIPIENT_IS_OWNER', "That's your own email. Choose 'Myself' instead.", { fields: ['recipientEmail'] });
       }
       if (!f.date_ok) {
-        throw new ApiError(400, 'INVALID_OPENING_DATE', 'Choose a date from tomorrow up to 10 years ahead.', { fields: ['openingDate'] });
+        throw new ApiError(400, 'INVALID_OPENING_DATE', 'Choose a future date and time, up to 10 years ahead.', { fields: ['openingDate'] });
       }
       sealed = await this.capsules.seal(tx, id);
       await this.linking.linkForSeal(tx, id, ownerId);
@@ -105,7 +105,7 @@ export class CapsulesService {
     const offset = cursor ? Number(cursor) : 0;
     const rows = await this.capsules.timeline(userId, q, offset, PAGE + 1);
     const items = await Promise.all(rows.slice(0, PAGE).map(async (r) => ({
-      id: r.id, title: r.title, category: r.category, customLabel: r.customLabel, openingDate: r.openingDate,
+      id: r.id, title: r.title, category: r.category, customLabel: r.customLabel, openingDate: r.openingDate, openingTime: r.openingTime,
       unlockAt: r.unlockAt, createdAt: r.createdAt, role: r.role, displayStatus: r.displayStatus, senderName: r.senderName,
       coverUrl: r.coverPath ? await this.storage.signedGetUrl(r.coverPath) : null,
     })));

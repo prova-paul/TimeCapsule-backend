@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsDateString, IsEmail, IsIn, IsNumberString, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { IsBoolean, IsDateString, IsEmail, IsIn, IsNumberString, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import type { AuthedRequest } from '../../common/auth.guard.js';
 import { MAX_IMAGE_BYTES } from '../../common/storage/image-type.js';
 import { CapsulesService } from '../application/capsules.service.js';
@@ -14,6 +14,8 @@ export class DraftDto {
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsIn(CATEGORIES) category?: Category | null;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(30) customLabel?: string | null;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsDateString({ strict: true }) openingDate?: string | null;
+  /** HH:MM, 24-hour; null = midnight (ADR-0017). */
+  @IsOptional() @ValidateIf((_, v) => v !== null) @Matches(/^([01]\d|2[0-3]):[0-5]\d$/) openingTime?: string | null;
   @IsOptional() @IsString() @MaxLength(10_000) message?: string;
   /** True when the Message came from the AI assistant; sticky once set. */
   @IsOptional() @IsBoolean() aiAssisted?: boolean;
@@ -56,6 +58,7 @@ export class CapsuleResponse {
   @ApiPropertyOptional({ enum: CATEGORIES, nullable: true }) category!: string | null;
   @ApiPropertyOptional({ nullable: true }) customLabel!: string | null;
   @ApiPropertyOptional({ nullable: true, format: 'date' }) openingDate!: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'HH:MM; null = midnight' }) openingTime!: string | null;
   @ApiPropertyOptional({ nullable: true }) unlockAt!: Date | null;
   @ApiPropertyOptional({ nullable: true }) capsuleTimeZone!: string | null;
   @ApiPropertyOptional({ nullable: true }) sealedAt!: Date | null;
@@ -168,6 +171,7 @@ export class TimelineItem {
   @ApiPropertyOptional({ enum: CATEGORIES, nullable: true }) category!: string | null;
   @ApiPropertyOptional({ nullable: true }) customLabel!: string | null;
   @ApiPropertyOptional({ nullable: true, format: 'date' }) openingDate!: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'HH:MM; null = midnight' }) openingTime!: string | null;
   @ApiPropertyOptional({ nullable: true }) unlockAt!: Date | null;
   @ApiProperty() createdAt!: Date;
   @ApiProperty({ enum: ['created', 'received'] }) role!: string;
