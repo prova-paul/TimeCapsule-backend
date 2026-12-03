@@ -109,6 +109,16 @@ describe('Sealed states on the Timeline (#15)', () => {
     expect(byTitle).toEqual({ 'ten days': 'upcoming', 'two months': 'sealed', opened: 'unlocked' });
   });
 
+  it('readyToOpen: unlocked for me as the Recipient and not opened yet; false once opened and for the Owner', async () => {
+    const id = await sealed('opened', '-1 minute');
+    await sealed('later', '+60 days');
+    const ready = async (who: typeof sam) => Object.fromEntries((await who.get('/timeline')).body.items.map((i: { title: string; readyToOpen: boolean }) => [i.title, i.readyToOpen]));
+    expect(await ready(sam)).toEqual({ opened: true, later: false });
+    expect(await ready(rina)).toEqual({ opened: false, later: false }); // the Owner never opens it as a Recipient
+    await sam.post(`/capsules/${id}/opened`);
+    expect(await ready(sam)).toEqual({ opened: false, later: false });
+  });
+
   it('the status filter covers all four statuses', async () => {
     await draft({ title: 'd' });
     await sealed('u', '+10 days');

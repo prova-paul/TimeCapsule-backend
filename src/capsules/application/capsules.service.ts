@@ -106,7 +106,7 @@ export class CapsulesService {
     const rows = await this.capsules.timeline(userId, q, offset, PAGE + 1);
     const items = await Promise.all(rows.slice(0, PAGE).map(async (r) => ({
       id: r.id, title: r.title, category: r.category, customLabel: r.customLabel, openingDate: r.openingDate, openingTime: r.openingTime,
-      unlockAt: r.unlockAt, createdAt: r.createdAt, role: r.role, displayStatus: r.displayStatus, senderName: r.senderName,
+      unlockAt: r.unlockAt, createdAt: r.createdAt, role: r.role, displayStatus: r.displayStatus, senderName: r.senderName, readyToOpen: r.readyToOpen,
       coverUrl: r.coverPath ? await this.storage.signedGetUrl(r.coverPath) : null,
     })));
     const counts = await this.capsules.timelineCounts(userId, q);

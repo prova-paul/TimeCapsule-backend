@@ -35,7 +35,7 @@ export interface TimelineQuery {
 export type TimelineRow = {
   id: string; title: string | null; category: string | null; customLabel: string | null; openingDate: string | null; openingTime: string | null;
   unlockAt: Date | null; coverPath: string | null; createdAt: Date; role: 'created' | 'received';
-  displayStatus: 'draft' | 'sealed' | 'upcoming' | 'unlocked'; senderName: string | null;
+  displayStatus: 'draft' | 'sealed' | 'upcoming' | 'unlocked'; senderName: string | null; readyToOpen: boolean;
 };
 
 export type CapsuleRow = Awaited<ReturnType<CapsuleRepository['findForMember']>>;
@@ -195,7 +195,8 @@ export class CapsuleRepository {
                case when c.status = 'draft' then 'draft'
                     when now() >= c.unlock_at then 'unlocked'
                     when c.unlock_at - now() <= interval '30 days' then 'upcoming'
-                    else 'sealed' end as "displayStatus"
+                    else 'sealed' end as "displayStatus",
+               coalesce(c.status = 'sealed' and now() >= c.unlock_at and r.recipient_user_id = ${userId} and r.first_opened_at is null, false) as "readyToOpen"
         from capsules c
         left join capsule_recipients r on r.capsule_id = c.id
         where c.owner_id = ${userId} or (c.status = 'sealed' and r.recipient_user_id = ${userId})`;
