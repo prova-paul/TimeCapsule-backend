@@ -3,6 +3,9 @@ services:
   - type: web
     name: timecapsule
     runtime: docker
+    # The code lives in its own repo now; the Blueprint may stay in the old TimeCapsule repo.
+    repo: https://github.com/prova-paul/TimeCapsule-backend
+    branch: main
     plan: free # sleeps after 15 min idle: first request ~30-60 s, jobs run only while awake
     dockerfilePath: ./Dockerfile
     healthCheckPath: /
