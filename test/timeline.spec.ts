@@ -119,6 +119,14 @@ describe('Sealed states on the Timeline (#15)', () => {
     expect(await ready(sam)).toEqual({ opened: false, later: false });
   });
 
+  it('a sealed card says when it was sealed; a Draft has no sealedAt', async () => {
+    await sealed('kept', '+60 days');
+    await draft({ title: 'still a draft' });
+    const byTitle = Object.fromEntries((await rina.get('/timeline')).body.items.map((i: { title: string; sealedAt: string | null }) => [i.title, i.sealedAt]));
+    expect(byTitle['still a draft']).toBeNull();
+    expect(new Date(byTitle.kept!).getTime()).toBeLessThan(Date.now()); // set a day back by setSealTimes
+  });
+
   it('the status filter covers all four statuses', async () => {
     await draft({ title: 'd' });
     await sealed('u', '+10 days');

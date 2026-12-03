@@ -35,7 +35,7 @@ export interface TimelineQuery {
 export type TimelineRow = {
   id: string; title: string | null; category: string | null; customLabel: string | null; openingDate: string | null; openingTime: string | null;
   unlockAt: Date | null; coverPath: string | null; createdAt: Date; role: 'created' | 'received';
-  displayStatus: 'draft' | 'sealed' | 'upcoming' | 'unlocked'; senderName: string | null; readyToOpen: boolean;
+  displayStatus: 'draft' | 'sealed' | 'upcoming' | 'unlocked'; senderName: string | null; readyToOpen: boolean; sealedAt: Date | null;
 };
 
 export type CapsuleRow = Awaited<ReturnType<CapsuleRepository['findForMember']>>;
@@ -188,7 +188,7 @@ export class CapsuleRepository {
   private members(userId: string) {
     return sql`
         select c.id, c.title, c.category, c.custom_label as "customLabel", to_char(c.opening_date, 'YYYY-MM-DD') as "openingDate", to_char(c.opening_time, 'HH24:MI') as "openingTime",
-               c.unlock_at as "unlockAt", c.cover_path as "coverPath", c.created_at as "createdAt", c.opening_date, c.created_at,
+               c.unlock_at as "unlockAt", c.sealed_at as "sealedAt", c.cover_path as "coverPath", c.created_at as "createdAt", c.opening_date, c.created_at,
                case when c.owner_id = ${userId} then 'created' else 'received' end as role,
                case when c.owner_id = ${userId} then null
                     else (select p.full_name from profiles p where p.id = c.owner_id) end as "senderName",

@@ -179,6 +179,7 @@ export class TimelineItem {
   @ApiPropertyOptional({ nullable: true, description: '1-hour pre-signed URL' }) coverUrl!: string | null;
   @ApiPropertyOptional({ nullable: true, description: "The Owner's name on a received Capsule; null on my own" }) senderName!: string | null;
   @ApiProperty({ description: 'Unlocked, I am its Recipient, and I have not opened it yet' }) readyToOpen!: boolean;
+  @ApiPropertyOptional({ nullable: true }) sealedAt!: Date | null;
 }
 
 export class TimelineCounts {
