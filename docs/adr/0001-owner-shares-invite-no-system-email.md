@@ -1,0 +1,3 @@
+# Owners tell Pending Recipients themselves; the app never emails them
+
+The approved PRD allows capsules addressed to any email but forbids notification emails (in-app only), so a Recipient without an account would never learn a Capsule exists. We keep the no-email rule and, after sealing, give the Owner a copyable **Invite Message** with a generic sign-up link, plus a warning in the seal confirmation that TimeCapsule will not contact the Recipient. We rejected a system invitation email because it contradicts the approved PRD and would let anyone make the app email any address (abuse and deliverability risk); it can return post-MVP as a change request if Owners don't pass the message on.

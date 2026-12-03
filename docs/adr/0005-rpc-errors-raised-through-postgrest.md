@@ -1,0 +1,5 @@
+# RPC errors are raised through PostgREST; only Edge Functions use the `{error}` body
+
+> **Superseded by ADR-0010** (29 Nov 2026): the backend moved to NestJS, which returns the TPRD §8 error shape directly.
+
+TPRD §8 says errors return `{ "error": { "code", "message" } }`, but an RPC cannot shape its own error body: when it raises, PostgREST always answers with `{code, message, details, hint}`. We keep raising (so `seal_capsule` and other RPCs roll back), put the TPRD §8 code in `message` (for example `RAISE EXCEPTION 'MISSING_FIELDS' USING DETAIL = '["cover","message"]'`) and any extra data as JSON in `details`, and leave the HTTP status at PostgREST's default because the client maps by code, not status. Edge Functions control their body and keep the TPRD §8 `{error}` shape. Repositories read both formats and turn them into one `AppError`. We rejected returning `{error}` as normal JSON from RPCs: it reports a failure with HTTP 200, every caller must inspect the body, and a function that returns instead of raising does not roll back on its own.

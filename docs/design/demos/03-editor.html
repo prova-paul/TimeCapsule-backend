@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Edit draft – TimeCapsule (prototype)</title>
+<link rel="stylesheet" href="assets/demo.css?v=5">
+<style>
+  .head { display: flex; align-items: center; gap: 12px; margin: 8px 0 24px; flex-wrap: wrap; }
+  .head .back { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--wine); background: var(--white); box-shadow: var(--sh-card); transition: transform var(--fast) var(--ease); }
+  .head .back:hover { transform: translateX(-2px); text-decoration: none; }
+  .head .back svg { width: 20px; height: 20px; }
+  .head h1 { font-size: 30px; line-height: 38px; display: flex; align-items: center; gap: 12px; }
+  .head h1 .badge { box-shadow: inset 0 0 0 1px var(--rose200); }
+  .head .actions-inline { margin-left: auto; display: flex; gap: 10px; }
+
+  .editor { position: relative; overflow: hidden; padding: 28px; }
+  .editor > * { position: relative; z-index: 1; }
+  .editor > [data-flowers] { position: absolute; z-index: 0; width: 220px; height: 220px; right: -70px; bottom: -70px; opacity: .85; }
+  .ed-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px; }
+  .ed-grid + .ed-grid { margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--plum100); }
+  .stack { display: grid; gap: 20px; align-content: start; }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .sub { font-size: 20px; line-height: 26px; display: flex; align-items: baseline; gap: 8px; }
+  .sub small { font: 500 13px/18px var(--sans); color: var(--plum600); }
+  .err { color: var(--error); font: 500 13px/18px var(--sans); display: flex; gap: 6px; align-items: center; }
+  .err svg { width: 16px; height: 16px; }
+  .input.invalid { border-color: var(--error); box-shadow: 0 0 0 4px rgba(179,38,30,.1); }
+
+  /* Cover */
+  .cover-zone { position: relative; aspect-ratio: 4 / 3.2; border-radius: var(--r-card); overflow: hidden; box-shadow: var(--sh-card); }
+  .cover-zone [data-art] { position: absolute; inset: 0; transition: transform 900ms var(--ease); }
+  .cover-zone:hover [data-art] { transform: scale(1.03); }
+  .cover-zone::after { content: ""; position: absolute; inset: 50% 0 0; background: linear-gradient(transparent, rgba(37,35,74,.45)); pointer-events: none; }
+  .cover-zone .change { position: absolute; z-index: 1; left: 50%; bottom: 16px; transform: translateX(-50%); background: rgba(255,255,255,.92); color: var(--wine); backdrop-filter: blur(8px); }
+  .cover-zone .change:hover { background: #fff; transform: translateX(-50%) translateY(-1px); }
+  .cover-zone .change:active { transform: translateX(-50%) scale(.97); }
+  .cover-zone.drag { outline: 3px dashed var(--rose500); outline-offset: -8px; }
+  .cover-help { margin-top: 10px; }
+
+  .ai-btn { background: var(--rose50); color: var(--rose700); }
+  .ai-btn:hover { background: var(--rose100); }
+
+  /* Photos */
+  .photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .ph-item { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; border: 0; padding: 0; cursor: pointer; background: var(--rose50); transition: transform var(--fast) var(--ease); }
+  .ph-item:active { transform: scale(.96); }
+  .ph-item [data-art] { position: absolute; inset: 0; }
+  .ph-item .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; background: linear-gradient(transparent, rgba(37,35,74,.6)); color: #fff; font: 500 11px/14px var(--sans); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ph-item[aria-pressed="true"] { outline: 3px solid var(--rose500); outline-offset: 2px; }
+  .ph-item.uploading::after { content: ""; position: absolute; inset: 0; background: rgba(255,255,255,.55); }
+  .ring { position: absolute; inset: 0; display: grid; place-items: center; z-index: 1; }
+  .ring svg { width: 40px; height: 40px; transform: rotate(-90deg); }
+  .upload { aspect-ratio: 1; border-radius: 14px; border: 1.5px dashed var(--rose300); background: var(--rose50); color: var(--rose700); display: grid; place-content: center; justify-items: center; gap: 6px; font: 600 12px/16px var(--sans); cursor: pointer; transition: background var(--fast); }
+  .upload:hover { background: var(--rose100); }
+  .upload svg { width: 22px; height: 22px; }
+  .rejected { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--errorC); color: var(--error); font: 500 13px/18px var(--sans); }
+  .rejected svg { width: 16px; height: 16px; flex: none; }
+  .photo-edit { padding: 14px; border-radius: 16px; background: var(--rose50); display: grid; grid-template-columns: 84px 1fr; gap: 14px; }
+  .photo-edit [data-art] { aspect-ratio: 1; border-radius: 10px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .below { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; gap: 12px; flex-wrap: wrap; }
+
+  .mobile-bar { display: none; }
+
+  /* Write with AI side sheet (§6.7) */
+  .sheet-scrim { place-items: stretch end; padding: 0; }
+  .ai { width: min(460px, 100vw); height: 100%; background: var(--bg); box-shadow: var(--sh-raised); transform: translateX(100%); transition: transform var(--slow) var(--ease); overflow-y: auto; display: flex; flex-direction: column; position: relative; }
+  .scrim.open .ai { transform: none; }
+  .ai header { padding: 20px 20px 8px; display: flex; align-items: center; gap: 8px; }
+  .ai header h2 { font-size: 22px; display: flex; gap: 8px; align-items: center; }
+  .ai header h2 svg { width: 20px; height: 20px; color: var(--rose500); }
+  .ai .intro { padding: 0 24px; color: var(--plum600); }
+  .ai .body { padding: 20px 24px; display: grid; gap: 18px; position: relative; z-index: 1; }
+  .ai > [data-flowers] { width: 180px; height: 180px; right: -60px; top: -70px; }
+  .preview { background: var(--white); border-radius: var(--r-card); padding: 20px 22px; box-shadow: var(--sh-card); position: relative; }
+  .preview .lbl { font: 600 12px/16px var(--sans); color: var(--plum600); text-align: center; margin-bottom: 12px; }
+  .preview .msg { font: italic 400 17px/28px var(--serif); color: var(--wine); white-space: pre-line; text-align: center; }
+  .preview .msg .sal { display: block; font-size: 20px; margin-bottom: 6px; font-style: italic; }
+  .shimmer { display: grid; gap: 10px; }
+  .shimmer i { height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--rose50), #FFF4F7, var(--rose50)); background-size: 200% 100%; animation: sh 1.2s linear infinite; }
+  .shimmer i:nth-child(2) { width: 85%; } .shimmer i:nth-child(3) { width: 60%; }
+  @keyframes sh { to { background-position: -200% 0; } }
+  .left-today { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--rose50); font: 500 12px/16px var(--sans); color: var(--plum600); width: max-content; }
+  .ai .foot { margin-top: auto; padding: 16px 24px 24px; display: grid; gap: 8px; }
+
+  /* Sealing ceremony (§6.6) */
+  .ceremony { position: fixed; inset: 0; z-index: 80; background: var(--g-night); display: grid; place-items: center; opacity: 0; visibility: hidden; transition: opacity 300ms var(--ease); }
+  .ceremony.on { opacity: 1; visibility: visible; }
+  .ceremony .env { width: 180px; height: 130px; position: relative; }
+  .ceremony .card-fly { position: absolute; left: 20px; right: 20px; top: -60px; height: 110px; border-radius: 8px; overflow: hidden; animation: tuck 700ms var(--ease) forwards; }
+  .ceremony .pocket { position: absolute; inset: 40px 0 0; background: #F6D3DE; border-radius: 6px; clip-path: polygon(0 0, 50% 45%, 100% 0, 100% 100%, 0 100%); }
+  .ceremony .seal { position: absolute; left: 50%; top: 62px; width: 44px; height: 44px; margin-left: -22px; border-radius: 50%; background: var(--g-rose); color: #fff; display: grid; place-items: center; transform: scale(0); animation: stamp 320ms 650ms var(--ease) forwards; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
+  .ceremony .seal svg { width: 22px; height: 22px; }
+  .ceremony p { position: absolute; bottom: 22%; left: 0; right: 0; text-align: center; color: #F7C9D8; font: italic 400 20px/28px var(--serif); }
+  @keyframes tuck { to { top: 30px; } }
+  @keyframes stamp { 70% { transform: scale(1.15); } to { transform: scale(1); } }
+
+  /* Locked view (§6.10) */
+  .locked { display: none; }
+  body.sealed .editor, body.sealed .below, body.sealed .head .actions-inline { display: none; }
+  body.sealed .locked { display: block; }
+  .locked .hero { background: var(--g-night); color: #fff; border-radius: var(--r-panel); padding: 40px 24px 36px; text-align: center; box-shadow: var(--sh-night); position: relative; overflow: hidden; }
+  .locked .hero:focus { outline: none; }
+  .locked .hero .pill { position: absolute; top: 16px; right: 16px; }
+  .locked .hero .glass { width: 160px; height: 208px; margin: 0 auto 16px; }
+  .locked .hero h2 { color: #fff; font-size: 28px; line-height: 34px; }
+  .locked .hero .when { color: var(--starlight); font-size: 14px; margin: 4px 0 20px; }
+  .locked .hero .lbl { color: #fff; margin-bottom: 6px; }
+  .locked .hero .script { color: #F7C9D8; font-size: 20px; margin-top: 18px; }
+  .locked .info { display: grid; grid-template-columns: 240px 1fr; gap: 24px; padding: 20px; margin-top: 20px; align-items: center; }
+  .locked .info [data-art] { aspect-ratio: 4/3; border-radius: 14px; }
+  .locked .info dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; font-size: 14px; }
+  .locked .info dt { color: var(--plum600); }
+  .locked .info dd { margin: 0; color: var(--wine); font-weight: 500; }
+
+  @media (max-width: 1023px) {
+    .ed-grid { grid-template-columns: 1fr; gap: 24px; }
+    .head .actions-inline { display: none; }
+    .bottom-nav { display: none; }
+    .mobile-bar { display: flex; gap: 10px; position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 30; max-width: 520px; margin: 0 auto;
+      padding: 8px; border-radius: 24px; background: rgba(255,255,255,.96); backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgba(168,42,91,.16); }
+    .mobile-bar .btn { flex: 1; }
+    .locked .info { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 599px) {
+    .head { margin: 4px 0 16px; }
+    .head h1 { font-size: 24px; line-height: 30px; }
+    .editor { padding: 16px; border-radius: 24px; }
+    .ed-grid + .ed-grid { margin-top: 20px; padding-top: 20px; }
+    .cover-zone { aspect-ratio: 16 / 11; }
+    .photos { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .two { grid-template-columns: 1fr; }
+    .photo-edit { grid-template-columns: 64px 1fr; }
+    .locked .hero { padding: 36px 16px 28px; }
+    .locked .hero .glass { width: 130px; height: 169px; }
+    .tile { min-width: 60px; } .tile b { font-size: 36px; line-height: 44px; } .tiles .colon { font-size: 28px; line-height: 42px; }
+    .ai { width: 100vw; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail night" aria-label="Main">
+    <a class="logo" href="01-splash-landing.html"><span data-logo></span>TimeCapsule</a>
+    <nav>
+      <a href="02-timeline.html"><span data-icon="home"></span>Home</a>
+      <a href="#"><span data-icon="bell"></span>Notifications<span class="count" aria-label="3 unread">3</span></a>
+      <a href="#"><span data-icon="user"></span>Profile</a>
+    </nav>
+    <p class="script quote">Write it like they're reading it on the day. <span class="heart">&#9825;</span></p>
+    <div data-flowers="left" class="sway"></div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div class="in">
+        <p class="hello"><span data-icon="sparkle"></span><span>Saved a moment ago</span></p>
+        <a class="logo" href="01-splash-landing.html"><span data-logo></span>TimeCapsule</a>
+        <button class="icon-btn" aria-label="Notifications, 3 unread"><span data-icon="bell"></span><span class="dot-badge" aria-hidden="true">3</span></button>
+        <button class="icon-btn" aria-label="Profile settings"><span class="avatar" aria-hidden="true">P</span></button>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="head reveal">
+        <a class="back" href="02-timeline.html" aria-label="Back to Timeline"><span data-icon="back"></span></a>
+        <h1 id="page-title">Edit capsule <span class="badge draft"><span data-icon="edit"></span>Draft</span></h1>
+        <div class="actions-inline">
+          <button class="btn btn-secondary" id="save">Save draft</button>
+          <button class="btn btn-primary" id="seal"><span data-icon="lock"></span>Seal capsule</button>
+        </div>
+      </div>
+
+      <form class="card editor reveal" style="--i:1" id="form" novalidate onsubmit="return false">
+        <div data-flowers="right"></div>
+        <div class="ed-grid">
+          <div>
+            <div class="cover-zone" id="cover-zone">
+              <div data-art="couple" role="img" aria-label="Cover image"></div>
+              <button type="button" class="btn btn-sm change" id="replace-cover"><span data-icon="camera"></span>Change cover</button>
+            </div>
+            <p class="help cover-help">JPG, PNG or WebP, up to 10 MB.</p>
+          </div>
+
+          <div class="stack">
+            <div class="field">
+              <label for="title">Title</label>
+              <input class="input" id="title" maxlength="80" value="Graduation Day" placeholder="Give your capsule a title">
+              <div class="counter" id="title-count" hidden></div>
+            </div>
+            <div class="field" role="radiogroup" aria-labelledby="cat-l">
+              <span class="label" id="cat-l">Category</span>
+              <div class="chips" id="cats"></div>
+            </div>
+            <div class="field" id="label-field" hidden>
+              <label for="custom">Custom label</label>
+              <input class="input" id="custom" maxlength="30" placeholder="For example: Travel">
+            </div>
+            <div class="field">
+              <div class="row-between"><label for="msg">Message</label>
+                <button type="button" class="btn btn-sm ai-btn" id="open-ai"><span data-icon="sparkle"></span>Write with AI</button></div>
+              <textarea class="input letter" id="msg" maxlength="10000">Dear Ayaan,
+
+Today you walked across that stage and I couldn't stop smiling. I wanted to write down exactly how proud I feel, so that one day you can read it and remember this version of yourself: nervous, brave, and absolutely ready.
+
+Keep being curious. Keep calling home.</textarea>
+              <div class="counter" id="msg-count"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ed-grid">
+          <div class="stack" style="gap:14px">
+            <h2 class="sub">Photos <small id="photo-count">5 of 30</small></h2>
+            <div class="photos" id="photos"></div>
+            <div class="rejected" role="status"><span data-icon="x"></span>campus-video.gif: Not JPG, PNG or WebP</div>
+            <div class="photo-edit" id="photo-edit"></div>
+          </div>
+
+          <div class="stack">
+            <h2 class="sub">When and who</h2>
+            <div class="field">
+              <label for="date">Opening date</label>
+              <div class="with-icon"><span data-icon="calendar"></span><input class="input" type="date" id="date"></div>
+              <span class="help" id="date-help"></span>
+            </div>
+            <div class="field" role="radiogroup" aria-labelledby="rec-l">
+              <span class="label" id="rec-l">Recipient</span>
+              <div class="radios" id="recs"></div>
+              <p class="err" id="rec-err" hidden><span data-icon="x"></span>Choose a recipient to seal.</p>
+            </div>
+            <div class="two" id="someone" hidden>
+              <div class="field"><label for="rname">Recipient name</label><input class="input" id="rname" maxlength="80" value="Ayaan Rahman"></div>
+              <div class="field"><label for="remail">Recipient email</label><input class="input" id="remail" type="email" value="ayaan.r@example.com"></div>
+            </div>
+          </div>
+        </div>
+      </form>
+      <div class="below"><p class="help">Everything is optional while it is a draft. Sealing needs a title, category, message, date and recipient.</p>
+        <button class="btn btn-danger-text btn-sm" id="del"><span data-icon="trash"></span>Delete draft</button></div>
+
+      <!-- Shown after sealing: Capsule Details – Locked (§6.10) -->
+      <section class="locked" aria-labelledby="locked-title">
+        <div class="hero night">
+          <span class="badge upcoming pill"><span data-icon="lock"></span>Locked</span>
+          <div class="glass" id="locked-glass"></div>
+          <h2 id="locked-title">Graduation Day</h2>
+          <p class="when" id="l-when"></p>
+          <p class="lbl">Your capsule will open in</p>
+          <div class="tiles" aria-hidden="true">
+            <div class="tile"><b id="td">–</b><span>Days</span></div><span class="colon">:</span>
+            <div class="tile"><b id="th">–</b><span>Hours</span></div><span class="colon">:</span>
+            <div class="tile"><b id="tm">–</b><span>Mins</span></div>
+          </div>
+          <p class="sr-only" id="locked-sr"></p>
+          <p class="script">Until then, keep dreaming… <span class="heart">&#9825;</span></p>
+        </div>
+        <div class="card info">
+          <div data-art="couple"></div>
+          <div>
+            <dl><dt>For</dt><dd id="l-for">Ayaan Rahman</dd><dt>Opens</dt><dd id="l-date"></dd><dt>Category</dt><dd id="l-cat"></dd></dl>
+            <p class="help" id="l-note" style="margin-top:14px">TimeCapsule won't contact the recipient. The message and photos stay hidden until the day.</p>
+            <a class="btn btn-secondary" href="02-timeline.html" style="margin-top:16px">Back to Timeline</a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div class="mobile-bar" id="mobile-bar">
+  <button class="btn btn-secondary" id="m-save">Save draft</button>
+  <button class="btn btn-primary" id="m-seal"><span data-icon="lock"></span>Seal capsule</button>
+</div>
+
+<!-- Write with AI -->
+<div class="scrim sheet-scrim" id="ai">
+  <section class="ai" role="dialog" aria-modal="true" aria-labelledby="ai-title">
+    <div data-flowers="right"></div>
+    <header><button class="icon-btn" id="ai-close" aria-label="Close"><span data-icon="back"></span></button><h2 id="ai-title">Write with AI <span data-icon="sparkle"></span></h2></header>
+    <p class="intro">Let us help you express your feelings for the future you.</p>
+    <div class="body">
+      <div class="field"><label for="desc">What do you want to say?</label>
+        <textarea class="input" id="desc" rows="4" maxlength="1000">I'm proud of my little brother for graduating. Remind him of the late nights studying and that home is always here.</textarea>
+        <div class="counter" id="desc-count"></div></div>
+      <div class="field" role="radiogroup" aria-labelledby="tone-l"><span class="label" id="tone-l">Choose a tone</span><div class="chips" id="tones"></div></div>
+      <div class="two">
+        <div class="field"><label for="ai-rec">Recipient (optional)</label><input class="input" id="ai-rec" maxlength="100" value="My brother Ayaan"></div>
+        <div class="field"><label for="ai-occ">Occasion (optional)</label><input class="input" id="ai-occ" maxlength="100" value="Graduation"></div>
+      </div>
+      <div id="ai-out" aria-live="polite"></div>
+    </div>
+    <div class="foot" id="ai-foot"></div>
+  </section>
+</div>
+
+<!-- Confirm dialogs: texts are the app's current ones -->
+<div class="scrim" id="seal-dlg">
+  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="sd-t" aria-describedby="sd-m">
+    <div class="icon-circle"><span data-icon="lock"></span></div>
+    <h2 id="sd-t">Seal this capsule?</h2>
+    <p id="sd-m">You won't be able to change it after sealing.</p>
+    <p id="sd-warn" class="help" style="margin-top:12px;padding:12px;border-radius:12px;background:var(--warningC);color:var(--warning)"></p>
+    <div class="actions"><button class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary" id="sd-ok">Seal</button></div>
+  </div>
+</div>
+<div class="scrim" id="del-dlg">
+  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dd-t">
+    <div class="icon-circle" style="background:var(--errorC);color:var(--error)"><span data-icon="trash"></span></div>
+    <h2 id="dd-t">Delete this draft?</h2>
+    <p>The draft and everything in it will be gone for good.</p>
+    <div class="actions"><button class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-destructive" id="dd-ok">Delete</button></div>
+  </div>
+</div>
+
+<div class="ceremony" id="ceremony" aria-hidden="true">
+  <div class="env"><div class="card-fly" data-art="couple"></div><div class="pocket"></div><div class="seal"><span data-icon="lock"></span></div></div>
+  <p>Sealed. See you on the day.</p>
+</div>
+
+<script src="assets/demo.js?v=4"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  $('locked-glass').innerHTML = TC.bigGlass();
+
+  const CATS = [['Personal', 'person'], ['Celebration', 'party'], ['Relationship', 'heart'], ['Other', 'tag']];
+  const RECS = [['none', 'Not yet'], ['self', 'Myself'], ['other', 'Someone else']];
+  const TONES = ['Emotional', 'Motivational', 'Friendly', 'Inspirational'];
+  const st = { cat: 'Celebration', rec: 'none', tone: 'Emotional', photo: 0, sealTried: false };
+
+  const drawChips = () => {
+    $('cats').innerHTML = CATS.map(([v]) => `<button type="button" class="chip" role="radio" aria-checked="${st.cat === v}" data-k="cat" data-v="${v}">${v}</button>`).join('');
+    $('recs').innerHTML = RECS.map(([v, l]) => `<label class="radio"><input type="radio" name="rec" value="${v}" ${st.rec === v ? 'checked' : ''}>${l}</label>`).join('');
+    $('tones').innerHTML = TONES.map(t => `<button type="button" class="chip" role="radio" aria-checked="${st.tone === t}" data-k="tone" data-v="${t}">${t}</button>`).join('');
+    $('label-field').hidden = st.cat !== 'Other';
+    $('someone').hidden = st.rec !== 'other';
+  };
+  $('recs').addEventListener('change', e => { st.rec = e.target.value; $('someone').hidden = st.rec !== 'other'; update(); });
+  document.addEventListener('click', e => {
+    const c = e.target.closest('[data-k]'); if (!c) return;
+    st[c.dataset.k] = c.dataset.v; drawChips(); update();
+  });
+
+  // Counters appear at 80 % of the limit (D-06).
+  const counter = (input, out, max) => {
+    out.hidden = false;
+    const n = input.value.length;
+    out.textContent = n >= max * .8 ? `${n.toLocaleString()} / ${max.toLocaleString()}` : '';
+    out.classList.toggle('limit', n >= max);
+  };
+
+  // Opening date: tomorrow to 10 years ahead.
+  const iso = d => d.toISOString().slice(0, 10);
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  const tomorrow = new Date(today); tomorrow.setDate(today.getDate() + 1);
+  const max = new Date(today); max.setFullYear(today.getFullYear() + 10);
+  const date = $('date'); date.min = iso(tomorrow); date.max = iso(max);
+  const def = new Date(today); def.setDate(today.getDate() + 203); date.value = iso(def);
+  const fullDate = v => new Date(v + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+  // Photos
+  const ARTS = ['sunset', 'bloom', 'mountains', 'beach', 'letter'];
+  const CAPS = ['The night before', 'Mum’s flowers', 'Class trip', 'Cox’s Bazar', 'Your first letter'];
+  const drawPhotos = () => {
+    $('photos').innerHTML = ARTS.map((a, i) => `<button type="button" class="ph-item" aria-pressed="${st.photo === i}" data-photo="${i}" aria-label="Photo ${i + 1}: ${CAPS[i]}"><div data-art="${a}"></div><span class="cap">${CAPS[i]}</span></button>`).join('')
+      + `<div class="ph-item uploading" aria-label="Uploading IMG_2041.jpg, 62 percent"><div data-art="grad"></div><div class="ring"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="none" stroke="#FCE8EE" stroke-width="4"/><circle cx="22" cy="22" r="18" fill="none" stroke="#B5476B" stroke-width="4" stroke-dasharray="113" stroke-dashoffset="43" stroke-linecap="round"/></svg></div></div>`
+      + `<button type="button" class="upload" id="add-photos">${TC.icon('upload')}Add photos</button>`;
+    $('photo-edit').innerHTML = `<div data-art="${ARTS[st.photo]}"></div><div class="stack" style="gap:12px">
+      <div class="field"><label for="cap">Caption</label><input class="input" id="cap" maxlength="150" value="${CAPS[st.photo]}"></div>
+      <div class="field"><label for="pdesc">Description</label><textarea class="input" id="pdesc" rows="2" maxlength="500">${st.photo === 0 ? 'You ironed your gown three times and still asked if it looked okay.' : ''}</textarea></div></div>`;
+    window.paintArt?.();
+  };
+  $('photos').addEventListener('click', e => { const p = e.target.closest('[data-photo]'); if (p) { st.photo = +p.dataset.photo; drawPhotos(); } });
+
+  // Seal requirements (MISSING_FIELDS)
+  const checks = () => [
+    ['Title', $('title').value.trim() !== ''],
+    ['Category', !!st.cat && (st.cat !== 'Other' || $('custom').value.trim() !== '')],
+    ['Message', $('msg').value.trim() !== ''],
+    ['Cover', true],
+    ['Opening date', !!date.value],
+    ['Recipient', st.rec !== 'none'],
+  ];
+  const update = () => {
+    counter($('title'), $('title-count'), 80); counter($('msg'), $('msg-count'), 10000);
+    $('date-help').textContent = date.value ? 'Opens ' + fullDate(date.value) + ' at 00:00 (Asia/Dhaka).' : '';
+    $('rec-err').hidden = !(st.sealTried && st.rec === 'none');
+    $('title').classList.toggle('invalid', st.sealTried && !$('title').value.trim());
+    window.paintArt?.();
+  };
+  ['title', 'msg', 'custom', 'date'].forEach(id => $(id).addEventListener('input', update));
+
+  // Save, seal, delete
+  const save = () => TC.toast('Saved.');
+  $('save').onclick = $('m-save').onclick = save;
+
+  const trySeal = () => {
+    st.sealTried = true; update();
+    const missing = checks().filter(x => !x[1]);
+    if (missing.length) { // MISSING_FIELDS: mark the fields, no dialog
+      (st.rec === 'none' ? $('recs').querySelector('input') : $('title')).focus();
+      $('rec-err').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      return;
+    }
+    const other = st.rec === 'other' ? $('remail').value.trim().toLowerCase() : null;
+    $('sd-warn').hidden = !other;
+    $('sd-warn').textContent = other ? `TimeCapsule won't contact ${other}. Make sure they know.` : '';
+    const close = TC.openDialog($('seal-dlg'));
+    $('seal-dlg').querySelector('[data-close]').onclick = close;
+    $('sd-ok').onclick = () => { close(); ceremony(); };
+  };
+  $('seal').onclick = $('m-seal').onclick = trySeal;
+
+  const ceremony = () => {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const cer = $('ceremony'); cer.classList.add('on');
+    setTimeout(() => {
+      document.body.classList.add('sealed');
+      $('page-title').innerHTML = `Capsule details <span class="badge sealed">${TC.icon('lock')}Sealed</span>`;
+      $('mobile-bar').style.display = 'none';
+      $('l-when').textContent = 'Opens on ' + new Date(date.value + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + ', 00:00';
+      $('l-for').textContent = st.rec === 'self' ? 'Myself' : $('rname').value;
+      $('l-date').textContent = fullDate(date.value) + ', 00:00 Asia/Dhaka';
+      $('l-note').hidden = st.rec === 'self';
+      $('l-cat').textContent = st.cat === 'Other' ? ($('custom').value || 'Other') : st.cat;
+      $('locked-title').textContent = $('title').value.trim();
+      const end = new Date(date.value + 'T00:00').getTime();
+      const pad = n => String(n).padStart(2, '0');
+      const set = (el, v) => { if (el.textContent !== v) { el.textContent = v; el.classList.remove('tick-anim'); el.offsetWidth; el.classList.add('tick-anim'); } };
+      const tick = () => { const s = Math.max(0, Math.floor((end - Date.now()) / 1000)); set($('td'), String(Math.floor(s / 86400))); set($('th'), pad(Math.floor(s / 3600) % 24)); set($('tm'), pad(Math.floor(s / 60) % 60)); };
+      tick(); setInterval(tick, 1000);
+      $('locked-sr').textContent = 'Opens in ' + TC.countdownText(end - Date.now());
+      window.scrollTo(0, 0);
+      cer.classList.remove('on');
+      document.querySelector('.locked .hero').setAttribute('tabindex', '-1'); document.querySelector('.locked .hero').focus();
+    }, reduce ? 50 : 1500);
+  };
+
+  $('del').onclick = () => { const close = TC.openDialog($('del-dlg')); $('del-dlg').querySelector('[data-close]').onclick = close; $('dd-ok').onclick = () => { close(); TC.toast('Draft deleted.'); setTimeout(() => location.href = '02-timeline.html', 900); }; };
+
+  // AI sheet
+  let closeAi, gen = 0;
+  const drawAiFoot = () => {
+    $('ai-foot').innerHTML = gen
+      ? `<button class="btn btn-primary btn-block" id="ai-use">Use this message</button><button class="btn btn-secondary btn-block" id="ai-gen">${TC.icon('sparkle')}Regenerate</button><button class="btn btn-text" id="ai-self">Write it myself</button>`
+      : `<button class="btn btn-primary btn-block" id="ai-gen">${TC.icon('sparkle')}Generate message</button><button class="btn btn-text" id="ai-self">Write it myself</button>`;
+  };
+  const SUGG = [
+    'Dear Ayaan,\n\nI still remember the late nights: you at the kitchen table, books everywhere, tea going cold. Today all of that turned into a cap, a gown and the proudest smile I have ever seen.\n\nWherever the next road takes you, home is always here, and so am I.',
+    'Dear Ayaan,\n\nYou did it. Every early morning and every "just one more chapter" led to this day. I hope that when you read this you feel as proud of yourself as I feel right now.\n\nGo gently, dream loudly, and call home on Sundays.',
+  ];
+  $('ai-foot').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'ai-self') closeAi();
+    if (b.id === 'ai-use') { $('msg').value = SUGG[(gen - 1) % 2]; update(); closeAi(); TC.toast('Message added. It will be saved as AI-assisted.'); }
+    if (b.id === 'ai-gen') {
+      if (!$('desc').value.trim()) return $('desc').focus();
+      $('ai-out').innerHTML = `<div class="preview"><p class="lbl">Finding the right words…</p><div class="shimmer" aria-hidden="true"><i></i><i></i><i></i></div></div>`;
+      b.disabled = true;
+      setTimeout(() => {
+        gen++;
+        const [first, ...rest] = SUGG[(gen - 1) % 2].split('\n');
+        $('ai-out').innerHTML = `<div class="preview reveal"><p class="lbl">Your message preview</p><p class="msg"><span class="sal">${first}</span>${rest.join('\n').trim()} <span class="heart">&#9825;</span></p></div><span class="left-today" style="margin-top:12px">${TC.icon('sparkle', 'style="width:14px;height:14px"')}${20 - gen} left today</span>`;
+        drawAiFoot();
+      }, 1200);
+    }
+  });
+  $('open-ai').onclick = () => { drawAiFoot(); closeAi = TC.openDialog($('ai')); };
+  $('ai-close').onclick = () => closeAi();
+  $('desc').addEventListener('input', () => counter($('desc'), $('desc-count'), 1000));
+
+  // Cover drag-and-drop affordance (visual only)
+  const zone = $('cover-zone');
+  ['dragenter', 'dragover'].forEach(t => zone.addEventListener(t, e => { e.preventDefault(); zone.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach(t => zone.addEventListener(t, e => { e.preventDefault(); zone.classList.remove('drag'); }));
+  $('replace-cover').onclick = () => TC.toast('Prototype: the browser file chooser opens here.');
+  document.addEventListener('click', e => { if (e.target.closest('#add-photos')) TC.toast('Prototype: choose up to 25 more photos.'); });
+
+  TC.hydrate(); drawChips(); drawPhotos(); update();
+</script>
+<script src="assets/art.js?v=4"></script>
+</body>
+</html>

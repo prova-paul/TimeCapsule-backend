@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Memory Timeline – TimeCapsule (prototype)</title>
+<link rel="stylesheet" href="assets/demo.css?v=5">
+<style>
+  /* ---------- Banner (§6.5) ---------- */
+  .banner { position: relative; overflow: hidden; border-radius: var(--r-panel); background: var(--g-blush); min-height: 300px; display: flex; align-items: center; box-shadow: var(--sh-card); margin-bottom: 40px; }
+  .banner [data-art] { position: absolute; inset: 0 0 0 38%; }
+  .banner::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, #FDEBF1 0%, #FDEBF1 38%, rgba(253,235,241,.85) 48%, rgba(253,235,241,0) 66%); }
+  .banner .txt { position: relative; z-index: 2; padding: 40px 48px; max-width: 520px; }
+  .banner h1 { font-size: 44px; line-height: 50px; letter-spacing: -.8px; margin-bottom: 14px; }
+  .banner p { color: var(--plum); margin-bottom: 24px; max-width: 32ch; }
+  .banner [data-flowers] { z-index: 2; width: 200px; height: 200px; right: -50px; top: -60px; }
+
+  /* ---------- Your capsules + toolbar ---------- */
+  .sec-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+  .sec-row h2 { font-size: 26px; line-height: 32px; }
+  .summary { font-size: 13px; color: var(--plum600); }
+  .summary button { border: 0; background: none; color: var(--rose700); font: 600 13px/1 var(--sans); cursor: pointer; min-height: 32px; padding: 0 4px; }
+  .toolbar { position: sticky; top: 68px; z-index: 9; background: rgba(253,241,244,.9); backdrop-filter: blur(14px); padding: 10px 0; margin-bottom: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .toolbar .status { flex: 1 1 auto; overflow-x: auto; scrollbar-width: none; display: flex; gap: 8px; padding: 6px 4px; margin: -6px -4px; }
+  .toolbar .status::-webkit-scrollbar { display: none; }
+  .toolbar .chip { white-space: nowrap; background: var(--white); box-shadow: inset 0 0 0 1px var(--plum100); }
+  .toolbar .chip[aria-pressed="true"] { background: var(--g-rose); box-shadow: 0 4px 10px rgba(204,58,108,.25); }
+  .toolbar .chip .n { font-size: 11px; opacity: .7; }
+  .toolbar .right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .toolbar select.input { min-height: 40px; width: auto; border-radius: var(--r-pill); padding: 0 38px 0 16px; font: 500 13px/1 var(--sans); }
+  .toolbar select.input.active { border-color: var(--rose500); color: var(--rose700); background-color: var(--rose50); }
+  .filters-btn { display: none; }
+  .seg .sm { display: none; }
+
+  /* ---------- Grid / list ---------- */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 24px; }
+  .grid.list { grid-template-columns: 1fr; max-width: 860px; gap: 12px; }
+  .grid.list .capsule { flex-direction: row; align-items: center; }
+  .grid.list .capsule .cover { aspect-ratio: 4 / 3; width: 150px; flex: none; margin: 8px; }
+  .grid.list .capsule .body { flex: 1; padding-left: 4px; }
+  .from { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--plum600); }
+  .from i { width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, var(--peach), var(--rose300)); display: grid; place-items: center; font: 500 10px/1 var(--serif); color: var(--wine); font-style: normal; }
+
+  .empty { text-align: center; padding: 56px 16px; grid-column: 1 / -1; }
+  .empty .glass { width: 56px; height: 70px; margin: 0 auto 20px; color: var(--rose400); }
+  .empty h2 { font-size: 22px; margin-bottom: 8px; }
+  .empty p { color: var(--plum600); margin-bottom: 20px; }
+
+  /* Skeleton for "loading the next page" */
+  .sk { border-radius: var(--r-card); background: var(--white); box-shadow: var(--sh-card); overflow: hidden; padding: 8px; }
+  .sk .c { aspect-ratio: 16/10; border-radius: 14px; background: linear-gradient(90deg, var(--rose50) 0, #FFF6F9 40%, var(--rose50) 80%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+  .sk .l { height: 12px; margin: 14px 8px 0; border-radius: 6px; background: var(--rose50); }
+  .sk .l + .l { width: 50%; margin-top: 8px; margin-bottom: 8px; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  /* Filters bottom sheet (mobile) */
+  .sheet-scrim { align-items: end; padding: 0; }
+  .sheet { width: 100%; background: var(--white); border-radius: 28px 28px 0 0; padding: 12px 20px calc(24px + env(safe-area-inset-bottom)); transform: translateY(100%); transition: transform var(--slow) var(--ease); }
+  .scrim.open .sheet { transform: none; }
+  .sheet .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--plum100); margin: 0 auto 16px; }
+  .sheet h2 { font-size: 22px; margin-bottom: 16px; }
+  .sheet .group { margin-bottom: 20px; }
+  .sheet .group .label { display: block; margin-bottom: 10px; }
+
+  @media (max-width: 1023px) {
+    .banner h1 { font-size: 36px; line-height: 42px; }
+    .toolbar { top: 64px; }
+  }
+  @media (max-width: 599px) {
+    .banner { min-height: 236px; border-radius: 24px; margin-bottom: 28px; align-items: flex-start; }
+    .banner [data-art] { inset: 0 0 0 30%; }
+    .banner::before { background: linear-gradient(90deg, #FDEBF1 0%, #FDEBF1 30%, rgba(253,235,241,.8) 48%, rgba(253,235,241,0) 72%); }
+    .banner .txt { padding: 24px 20px; max-width: 64%; }
+    .banner h1 { font-size: 26px; line-height: 31px; letter-spacing: -.4px; margin-bottom: 8px; }
+    .banner p { font-size: 13px; line-height: 19px; margin-bottom: 16px; }
+    .banner .btn { min-height: 40px; padding: 0 16px; font-size: 13px; }
+    .banner [data-flowers] { width: 130px; height: 130px; right: -40px; top: -40px; }
+    .sec-row h2 { font-size: 22px; }
+    .toolbar { top: 60px; gap: 10px; }
+    .toolbar .desktop-only { display: none; }
+    .filters-btn { display: inline-flex; }
+    .toolbar .right { width: 100%; justify-content: space-between; flex-wrap: nowrap; }
+    .seg button { padding: 0 10px; }
+    .seg .lg { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .seg .sm { display: inline; }
+    .grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .capsule .cover { margin: 6px 6px 0; border-radius: 12px; }
+    .capsule .body { padding: 10px 12px 12px; gap: 4px; }
+    .capsule h3 { font-size: 15px; line-height: 20px; }
+    .capsule .meta span:first-child { display: none; }
+    .capsule .countdown-inline { font-size: 12px; white-space: nowrap; }
+    .grid:not(.list) .capsule .countdown-inline svg { display: none; }
+    .capsule .from { display: none; }
+    .on-cover .badge { padding: 3px 8px 3px 6px; font-size: 10px; }
+    .grid.list { grid-template-columns: 1fr; }
+    .grid.list .capsule .cover { width: 104px; margin: 6px; }
+    .grid.list .capsule .from, .grid.list .capsule .meta span:first-child { display: flex; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail night" aria-label="Main">
+    <a class="logo" href="01-splash-landing.html"><span data-logo></span>TimeCapsule</a>
+    <nav>
+      <a href="#" aria-current="page"><span data-icon="home"></span>Home</a>
+      <a href="#"><span data-icon="bell"></span>Notifications<span class="count" aria-label="3 unread">3</span></a>
+      <a href="#"><span data-icon="user"></span>Profile</a>
+    </nav>
+    <p class="script quote">A little piece of today, for tomorrow. <span class="heart">&#9825;</span></p>
+    <div data-flowers="left" class="sway"></div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div class="in">
+        <p class="hello"><span data-icon="sparkle"></span><span><span id="daypart">Good evening</span>, Prova</span></p>
+        <a class="logo" href="01-splash-landing.html"><span data-logo></span>TimeCapsule</a>
+        <button class="icon-btn" aria-label="Notifications, 3 unread"><span data-icon="bell"></span><span class="dot-badge" aria-hidden="true">3</span></button>
+        <button class="icon-btn" aria-label="Profile settings"><span class="avatar" aria-hidden="true">P</span></button>
+      </div>
+    </div>
+
+    <div class="content">
+      <section class="banner reveal" aria-labelledby="hello">
+        <div data-art="hat"></div>
+        <div data-flowers="right" class="sway"></div>
+        <div class="txt">
+          <h1 id="hello">Your memories deserve a place <span class="accent">in time.</span></h1>
+          <p>Capture, save and revisit your special moments.</p>
+          <a class="btn btn-primary" href="03-editor.html">Create a capsule <span data-icon="arrow" data-class="go"></span></a>
+        </div>
+      </section>
+
+      <div class="sec-row reveal" style="--i:1">
+        <h2>Your capsules</h2>
+        <p class="summary" id="summary" aria-live="polite"></p>
+      </div>
+
+      <div class="toolbar reveal" style="--i:2" role="toolbar" aria-label="Filter and sort capsules">
+        <div class="status" role="group" aria-label="Status" id="status-bar"></div>
+        <div class="right">
+          <label class="desktop-only"><span class="sr-only">Category</span>
+            <select class="input" id="cat"><option value="">All categories</option><option>Personal</option><option>Celebration</option><option>Relationship</option><option value="Other">Other (incl. custom labels)</option></select></label>
+          <label class="desktop-only"><span class="sr-only">Role</span>
+            <select class="input" id="role"><option value="">Created and received</option><option value="created">Created by me</option><option value="received">Received</option></select></label>
+          <button class="chip filters-btn" id="open-filters"><span data-icon="filter"></span>Filters</button>
+          <div class="seg" role="group" aria-label="Sort">
+            <button aria-pressed="true" data-sort="soonest"><span class="lg">Opening soonest</span><span class="sm" aria-hidden="true">Soonest</span></button><button aria-pressed="false" data-sort="recent">Recent</button>
+          </div>
+          <div class="seg" role="group" aria-label="View">
+            <button aria-pressed="true" data-view="grid" aria-label="Grid view"><span data-icon="grid"></span></button><button aria-pressed="false" data-view="list" aria-label="List view"><span data-icon="list"></span></button>
+          </div>
+        </div>
+      </div>
+
+      <section class="grid" id="grid" aria-label="Capsules"></section>
+    </div>
+  </main>
+</div>
+
+<nav class="bottom-nav" aria-label="Main">
+  <a href="#" aria-current="page"><span data-icon="home"></span>Home</a>
+  <a href="#"><span data-icon="bell"></span>Notifications<span class="dot" aria-label="3 unread">3</span></a>
+  <a href="03-editor.html" aria-label="New capsule"><span class="plus"><span data-icon="plus"></span></span></a>
+  <a href="#"><span data-icon="user"></span>Profile</a>
+</nav>
+
+<div class="scrim sheet-scrim" id="sheet">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="sheet-title">Filters</h2>
+    <div class="group"><span class="label">Category</span><div class="chips" id="m-cat"></div></div>
+    <div class="group"><span class="label">Role</span><div class="chips" id="m-role"></div></div>
+    <button class="btn btn-primary btn-block" id="apply">Show capsules</button>
+  </div>
+</div>
+
+<script src="assets/demo.js?v=4"></script>
+<script>
+  // Sample data only. Status follows ADR-0002: Upcoming = sealed and opening within 30 days.
+  const DAY = 86400;
+  const C = [
+    { t: 'Anniversary Letter', cat: 'Relationship', st: 'upcoming', art: 'sunset', in: 99000, date: '1 Dec 2026', created: 20, role: 'created', to: 'Rafi' },
+    { t: 'Dear Future Me', cat: 'Personal', st: 'upcoming', art: 'letter', in: 12 * DAY + 5 * 3600, date: '12 Dec 2026', created: 18, role: 'created', to: 'Myself' },
+    { t: 'Birthday Wishes for Mum', cat: 'Celebration', st: 'draft', art: 'bloom', in: null, date: '15 Dec 2026', created: 1, role: 'created' },
+    { t: 'Remember This Summer', cat: 'Other', label: 'Travel', st: 'sealed', art: 'beach', in: 96 * DAY, date: '6 Mar 2027', created: 9, role: 'received', from: 'Nadia' },
+    { t: 'Graduation Day', cat: 'Celebration', st: 'sealed', art: 'grad', in: 203 * DAY, date: '20 Jun 2027', created: 14, role: 'created', to: 'Ayaan' },
+    { t: 'Ten Years From Now', cat: 'Personal', st: 'sealed', art: 'mountains', in: 3650 * DAY, date: '30 Nov 2036', created: 3, role: 'created', to: 'Myself' },
+    { t: 'Our First Home', cat: 'Relationship', st: 'draft', art: null, in: null, date: null, created: 0, role: 'created' },
+    { t: 'Mountain Adventure', cat: 'Other', label: 'Travel', st: 'unlocked', art: 'mountains', in: -265 * DAY, date: '10 Mar 2026', created: 400, role: 'created', to: 'Myself' },
+    { t: 'The Day We Met', cat: 'Relationship', st: 'unlocked', art: 'bloom', in: -40 * DAY, date: '21 Oct 2026', created: 380, role: 'received', from: 'Rafi' },
+  ];
+  const $ = id => document.getElementById(id);
+  const statusBar = $('status-bar'), grid = $('grid'), cat = $('cat'), role = $('role'), summary = $('summary'), sheet = $('sheet'), daypart = $('daypart');
+  const BADGE = { draft: ['Draft', 'edit'], sealed: ['Sealed', 'lock'], upcoming: ['Upcoming', 'hourglass'], unlocked: ['Unlocked', 'unlock'] };
+  const KEY = 'tc-demo-view';
+  const state = Object.assign({ status: '', cat: '', role: '', sort: 'soonest', view: 'grid' }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+
+  const card = (c, i) => {
+    const [label, ic] = BADGE[c.st];
+    const cover = c.art ? `<div data-art="${c.art}"></div>` : `<div class="ph">${TC.icon('image', 'style="width:28px;height:28px"')}</div>`;
+    const meta = `<span>${TC.icon('tag')}${c.label || c.cat}</span><span>${TC.icon('calendar')}${c.date ? (c.st === 'unlocked' ? 'Opened ' : 'Opens ') + c.date : 'No date yet'}</span>`;
+    const timer = (c.st === 'sealed' || c.st === 'upcoming') ? `<span class="countdown-inline">${TC.icon('clock')}<span data-opens-in="${c.in}"></span></span>` : '';
+    const who = c.role === 'received' ? `<span class="from"><i aria-hidden="true">${c.from[0]}</i>From ${c.from}</span>` : c.to ? `<span class="from">For ${c.to}</span>` : '';
+    return `<a class="card capsule reveal ${c.st === 'draft' ? 'is-draft' : ''}" style="--i:${Math.min(i, 8)}" href="${c.st === 'draft' ? '03-editor.html' : '#'}" aria-label="${c.t}, ${label}">
+      <div class="cover">${cover}<div class="on-cover"><span class="badge ${c.st}">${TC.icon(ic)}${label}</span></div></div>
+      <div class="body"><h3>${c.t}</h3><div class="meta">${meta}</div>${timer}${who}</div></a>`;
+  };
+
+  const counts = s => C.filter(c => !s || c.st === s).length;
+  const renderStatus = () => {
+    statusBar.innerHTML = [['', 'All'], ['draft', 'Draft'], ['sealed', 'Sealed'], ['upcoming', 'Upcoming'], ['unlocked', 'Unlocked']]
+      .map(([v, l]) => `<button class="chip" aria-pressed="${state.status === v}" data-status="${v}">${l} <span class="n">${counts(v)}</span></button>`).join('');
+  };
+
+  const render = () => {
+    localStorage.setItem(KEY, JSON.stringify({ sort: state.sort, view: state.view })); // only view choices are remembered (FR-07)
+    renderStatus();
+    cat.value = state.cat; role.value = state.role;
+    cat.classList.toggle('active', !!state.cat); role.classList.toggle('active', !!state.role);
+    document.querySelectorAll('[data-sort]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sort === state.sort));
+    document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === state.view));
+    let list = C.filter(c => (!state.status || c.st === state.status) && (!state.cat || c.cat === state.cat) && (!state.role || c.role === state.role));
+    // Opening soonest: dated first ascending, undated last (D-17). Recent: newest created first.
+    list = state.sort === 'recent' ? [...list].sort((a, b) => a.created - b.created)
+      : [...list].sort((a, b) => (a.in === null) - (b.in === null) || (a.in ?? 0) - (b.in ?? 0) || a.created - b.created);
+    grid.className = 'grid' + (state.view === 'list' ? ' list' : '');
+    const filtered = state.status || state.cat || state.role;
+    summary.innerHTML = `${list.length} of ${C.length}` + (filtered ? `. <button id="clear">Clear filters</button>` : '');
+    grid.innerHTML = list.length ? list.map(card).join('') + (list.length > 6 ? '<div class="sk" aria-hidden="true"><div class="c"></div><div class="l"></div><div class="l"></div></div>' : '')
+      : `<div class="empty"><div class="glass">${TC.hourglass()}</div><h2>No capsules match these filters.</h2><p>Try another status or category.</p><button class="btn btn-primary" id="clear2">Clear filters</button></div>`;
+    window.paintArt?.();
+    TC.arm();
+  };
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.status !== undefined) state.status = b.dataset.status;
+    else if (b.dataset.sort) state.sort = b.dataset.sort;
+    else if (b.dataset.view) state.view = b.dataset.view;
+    else if (b.id === 'clear' || b.id === 'clear2') Object.assign(state, { status: '', cat: '', role: '' });
+    else return;
+    render();
+  });
+  cat.onchange = () => { state.cat = cat.value; render(); };
+  role.onchange = () => { state.role = role.value; render(); };
+
+  // Mobile filter sheet mirrors the selects.
+  const mChips = (el, opts, key) => el.innerHTML = opts.map(([v, l]) => `<button class="chip" aria-pressed="${state[key] === v}" data-m="${key}" data-v="${v}">${l}</button>`).join('');
+  const fillSheet = () => {
+    mChips(document.getElementById('m-cat'), [['', 'All'], ['Personal', 'Personal'], ['Celebration', 'Celebration'], ['Relationship', 'Relationship'], ['Other', 'Other']], 'cat');
+    mChips(document.getElementById('m-role'), [['', 'Created and received'], ['created', 'Created by me'], ['received', 'Received']], 'role');
+  };
+  let closeSheet;
+  document.getElementById('open-filters').onclick = () => { fillSheet(); closeSheet = TC.openDialog(sheet); };
+  sheet.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { state[b.dataset.m] = b.dataset.v; fillSheet(); } });
+  document.getElementById('apply').onclick = () => { closeSheet?.(); render(); };
+
+  const hr = new Date().getHours();
+  daypart.textContent = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+  TC.hydrate();
+  render();
+</script>
+<script src="assets/art.js?v=4"></script>
+</body>
+</html>

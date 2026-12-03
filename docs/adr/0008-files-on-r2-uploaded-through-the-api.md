@@ -1,0 +1,5 @@
+# Files live in Cloudflare R2 and are uploaded through the API
+
+Deferred by ADR-0013 for the MVP: files stay on local disk behind signed URLs (`LocalFileStorage`) until `R2_BUCKET` is set. The upload checks below apply to both.
+
+Covers, Photos and avatars are stored in one private R2 bucket per environment (S3 API), under per-kind prefixes. Uploads go through NestJS, which checks owner, Draft status, the real file type from the first bytes, the 10 MB size (stream cut off) and the 30-Photo limit before writing to R2 and saving the row in the same request; if saving the row fails, the object is deleted, and the daily cleanup removes any file with no row after 24 hours. Reads use 1-hour pre-signed GET URLs issued only after the backend's own access check, never stored (BR-03). We rejected direct uploads with pre-signed PUT URLs because R2 has no S3 POST policies, so size and type could only be checked after the file was already stored, adding a confirm step and briefly keeping bad files. R2 was chosen over S3 for having no egress fees on gallery views and sitting beside the Cloudflare-hosted frontend.

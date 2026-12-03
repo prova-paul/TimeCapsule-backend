@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#25234A">
+<title>TimeCapsule – Mobile app (prototype)</title>
+<link rel="stylesheet" href="assets/demo.css?v=6">
+<style>
+  /* ---------- Phone frame: a 390 × 844 device on desktop, full screen on a real phone ---------- */
+  html, body { height: 100%; }
+  body { --sb: 44px; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; gap: 48px; padding: 32px;
+    background: radial-gradient(70% 60% at 30% 20%, #FCE3EB, transparent), radial-gradient(60% 60% at 80% 80%, #F6D3DE, transparent), var(--bg); }
+  .device { position: relative; flex: none; width: 390px; height: 844px; border-radius: 52px; background: var(--bg); overflow: hidden; isolation: isolate;
+    box-shadow: 0 0 0 11px #1E1C3E, 0 0 0 12px #4A4470, 0 40px 90px rgba(74,31,61,.28); }
+  .vp { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+  .vp::-webkit-scrollbar { display: none; }
+  .sb { position: absolute; top: 0; left: 0; right: 0; height: var(--sb); z-index: 70; display: flex; justify-content: space-between; align-items: center; padding: 6px 32px 0;
+    font: 600 15px/1 var(--sans); color: var(--wine); pointer-events: none; transition: color var(--base); }
+  .sb i { font-style: normal; letter-spacing: 1px; font-size: 12px; }
+  .sb { background: linear-gradient(var(--bg) 55%, rgba(253,241,244,0)); }
+  .device[data-dark] .sb, .device[data-screen="splash"] .sb { color: #fff; background: none; }
+  .hdr h1 svg { width: 18px; height: 18px; color: var(--rose500); }
+  @media (max-width: 520px) {
+    body { --sb: 0px; padding: 0; display: block; background: var(--bg); }
+    .device { width: 100%; height: 100vh; height: 100dvh; border-radius: 0; box-shadow: none; }
+    .sb, .jump { display: none; }
+  }
+
+  /* Screen switching: one rise-and-slide entrance for every screen */
+  .screen { display: none; min-height: 100%; position: relative; padding-bottom: 120px; }
+  .screen.on { display: block; animation: screenIn 340ms var(--ease); }
+  @keyframes screenIn { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+  .device .scrim { position: absolute; z-index: 60; }
+  .device .toast { position: absolute; bottom: 104px; z-index: 65; max-width: calc(100% - 32px); }
+
+  /* Shared headers */
+  .hdr { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 6px; padding: calc(var(--sb) + 8px) 12px 8px 16px; background: rgba(253,241,244,.88); backdrop-filter: blur(14px); }
+  .hdr .logo { margin-right: auto; font-size: 19px; }
+  .hdr h1 { font-size: 21px; line-height: 28px; margin-right: auto; display: flex; align-items: center; gap: 8px; }
+  .hdr .back { margin-left: -8px; }
+  .pad { padding: 0 16px; }
+  .sec-row { display: flex; align-items: baseline; justify-content: space-between; margin: 22px 0 12px; }
+  .sec-row h2 { font-size: 21px; }
+  .link-btn { border: 0; background: none; color: var(--rose700); font: 600 13px/1 var(--sans); cursor: pointer; min-height: 40px; padding: 0 4px; }
+
+  /* Tab bar and editor action bar float above the viewport */
+  .tabbar, .actbar { position: absolute; left: 12px; right: 12px; bottom: 14px; z-index: 30; background: rgba(255,255,255,.96); backdrop-filter: blur(14px);
+    border-radius: 26px; box-shadow: 0 10px 30px rgba(168,42,91,.18); padding: 6px; transition: transform 380ms var(--ease), opacity 380ms; }
+  .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .device:not([data-tab]) .tabbar { transform: translateY(150%); opacity: 0; pointer-events: none; }
+  .tabbar a { display: grid; justify-items: center; gap: 2px; min-height: 54px; align-content: center; color: var(--plum600); font: 500 11px/14px var(--sans); text-decoration: none; position: relative; }
+  .tabbar a svg { width: 22px; height: 22px; transition: transform var(--base) var(--ease); }
+  .tabbar a:active svg { transform: scale(.86); }
+  .tabbar a[aria-current="page"] { color: var(--rose600); }
+  .tabbar a[aria-current="page"] svg { transform: translateY(-1px); }
+  .tabbar a[aria-current="page"]::after { content: ""; position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 2px; background: var(--rose600); }
+  .tabbar .plus { width: 54px; height: 54px; margin-top: -28px; border-radius: 50%; background: var(--g-rose); color: #fff; display: grid; place-items: center; box-shadow: var(--sh-glow), 0 0 0 5px var(--bg); }
+  .tabbar .plus svg { width: 26px; height: 26px; }
+  .tabbar .dot { position: absolute; top: 6px; left: calc(50% + 4px); min-width: 16px; height: 16px; border-radius: 8px; background: var(--rose600); color: #fff; font: 600 10px/16px var(--sans); text-align: center; padding: 0 4px; }
+  .actbar { display: flex; gap: 10px; padding: 8px; }
+  .actbar .btn { flex: 1; }
+  .device:not([data-screen="editor"]) .actbar { transform: translateY(150%); opacity: 0; pointer-events: none; }
+
+  /* ---------- Splash ---------- */
+  .splash { position: absolute; inset: 0; z-index: 100; background: var(--g-night); color: #fff; display: grid; place-items: center; text-align: center; cursor: pointer; clip-path: circle(150% at 50% 50%); }
+  .splash.leaving { transition: clip-path 760ms cubic-bezier(.7,0,.2,1); }
+  .splash .stars { position: absolute; inset: 0; opacity: 0; animation: fadeIn 1200ms ease-out forwards; background:
+      radial-gradient(1.5px 1.5px at 12% 20%, #fff9 50%, transparent), radial-gradient(1px 1px at 80% 15%, #fffa 50%, transparent),
+      radial-gradient(1.5px 1.5px at 65% 30%, #fff7 50%, transparent), radial-gradient(1px 1px at 25% 60%, #fff8 50%, transparent),
+      radial-gradient(1px 1px at 45% 8%, #fff6 50%, transparent), radial-gradient(1.5px 1.5px at 90% 48%, #fff7 50%, transparent),
+      radial-gradient(1px 1px at 8% 78%, #fff6 50%, transparent), radial-gradient(1.5px 1.5px at 58% 52%, #fff5 50%, transparent); }
+  .splash .col { position: relative; display: grid; justify-items: center; }
+  .splash .mark { width: 34px; height: 44px; color: var(--rose400); margin-bottom: 16px; opacity: 0; transform: translateY(10px); animation: rise 600ms var(--ease) 150ms forwards; }
+  .splash .mark.moving { animation: none; opacity: 1; transform: none; transition: transform 760ms cubic-bezier(.7,0,.2,1), color 760ms; }
+  .splash .mark svg { width: 100%; height: 100%; overflow: visible; }
+  .splash .word { font-size: 38px; line-height: 46px; color: #fff; letter-spacing: -.5px; }
+  .splash .word span { display: inline-block; opacity: 0; transform: translateY(16px); filter: blur(6px); animation: letter 620ms var(--ease) forwards; animation-delay: calc(350ms + var(--i) * 40ms); }
+  .splash .tag { color: #F7C9D8; font-size: 19px; margin-top: 10px; opacity: 0; animation: fadeIn 700ms ease-out 1000ms forwards; }
+  .splash .glass { width: 176px; height: 229px; margin-top: 28px; opacity: 0; transform: translateY(18px) scale(.94); animation: rise 900ms var(--ease) 700ms forwards; }
+  .splash .glass svg, .night-hero .glass svg { width: 100%; height: 100%; overflow: visible; }
+  .splash .sand-top, .splash .sand-bottom { transform-box: fill-box; transform-origin: 50% 100%; }
+  .splash .sand-top { animation: drain 2600ms cubic-bezier(.4,0,.6,1) 1100ms forwards; }
+  .splash .sand-bottom { transform: scaleY(.35); animation: fill 2600ms cubic-bezier(.4,0,.6,1) 1100ms forwards; }
+  .splash .bar { width: 130px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.14); margin-top: 30px; overflow: hidden; }
+  .splash .bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: linear-gradient(90deg, var(--rose300), #fff); animation: load 3100ms cubic-bezier(.4,0,.2,1) 200ms forwards; }
+  .splash.leaving .word, .splash.leaving .tag, .splash.leaving .glass, .splash.leaving .bar { opacity: 0; transition: opacity 220ms var(--ease-in); }
+  .splash small { position: absolute; bottom: 28px; left: 0; right: 0; color: var(--starlight); font-size: 12px; }
+  @keyframes fadeIn { to { opacity: 1; } }
+  @keyframes drain { to { transform: scaleY(.12); } }
+  @keyframes fill { to { transform: scaleY(1); } }
+  @keyframes load { to { width: 100%; } }
+  @keyframes letter { to { opacity: 1; transform: none; filter: none; } }
+
+  /* ---------- Welcome (landing) ---------- */
+  .welcome { background: var(--g-blush); overflow: hidden; }
+  .welcome .top { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--sb) + 10px) 16px 0; position: relative; z-index: 2; }
+  .welcome .hero { position: relative; z-index: 1; padding: 28px 20px 0; text-align: center; }
+  .welcome h1 { font-size: 42px; line-height: 46px; letter-spacing: -1px; margin-bottom: 16px; }
+  .welcome .lead { font-size: 16px; line-height: 24px; max-width: 30ch; margin: 0 auto 24px; }
+  .welcome .or { display: block; margin-top: 14px; font-size: 14px; color: var(--plum600); }
+  .welcome .photo { position: relative; width: 76%; margin: 40px auto 0; }
+  .polaroid { --rot: 4deg; position: relative; z-index: 2; margin: 0; background: #fff; padding: 10px 10px 56px; border-radius: 6px; box-shadow: 0 6px 14px rgba(74,31,61,.08), 0 26px 50px rgba(168,42,91,.18); transform: rotate(var(--rot)); }
+  .polaroid [data-art] { aspect-ratio: 1 / 1.02; border-radius: 2px; }
+  .polaroid figcaption { position: absolute; left: 0; right: 14px; bottom: 10px; text-align: right; font: italic 400 16px/20px var(--serif); color: var(--wine); transform: rotate(-3deg); }
+  .welcome .photo [data-flowers].tr { width: 150px; height: 150px; right: -64px; top: -56px; }
+  .welcome .photo [data-flowers].bl { width: 130px; height: 130px; left: -66px; bottom: -34px; z-index: 1; }
+  .steps { list-style: none; margin: 48px 0 0; padding: 0 16px; display: grid; gap: 12px; counter-reset: step; }
+  .step { display: grid; grid-template-columns: 52px 1fr; gap: 14px; align-items: start; padding: 18px; }
+  .step .ic { width: 52px; height: 52px; border-radius: 50%; background: var(--rose50); color: var(--rose600); display: grid; place-items: center; position: relative; }
+  .step .ic svg { width: 24px; height: 24px; }
+  .step .ic::after { counter-increment: step; content: counter(step); position: absolute; top: -4px; right: -4px; width: 20px; height: 20px; border-radius: 50%; background: var(--g-rose); color: #fff; font: 600 11px/20px var(--sans); text-align: center; }
+  .step h3 { font-size: 18px; margin-bottom: 4px; }
+  .step p { font-size: 14px; line-height: 20px; color: var(--plum600); }
+  .welcome .end { text-align: center; padding: 40px 20px 8px; }
+  .welcome .end h2 { font-size: 26px; line-height: 32px; margin-bottom: 18px; }
+
+  /* ---------- Auth ---------- */
+  .auth { background: var(--g-blush); overflow: hidden; padding: calc(var(--sb) + 14px) 24px 48px; }
+  .auth > * { position: relative; z-index: 1; }
+  .auth > [data-flowers] { position: absolute; z-index: 0; width: 180px; height: 180px; right: -60px; top: -30px; }
+  .auth > [data-flowers].low { left: -70px; right: auto; top: auto; bottom: -40px; }
+  .auth .back { margin: 0 0 0 -10px; }
+  .auth h1 { font-size: 30px; line-height: 36px; margin: 22px 0 6px; }
+  .auth .sub { color: var(--plum600); margin-bottom: 26px; }
+  .auth.center { text-align: center; }
+  .auth.center h1 { margin-top: 8px; }
+  .auth form { display: grid; gap: 14px; }
+  .auth .btn-block { margin-top: 6px; }
+  .auth .alt { text-align: center; font-size: 14px; color: var(--plum600); margin-top: 22px; }
+  .auth .row-end { display: flex; justify-content: flex-end; margin: -4px 0 0; }
+  .illus { width: 150px; height: 128px; margin: 30px auto 4px; }
+  .illus svg { width: 100%; height: 100%; overflow: visible; }
+  .pw { position: relative; }
+  .pw .eye { position: absolute; right: 4px; top: 3px; width: 44px; height: 44px; border: 0; background: none; color: var(--plum600); display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
+  .pw .eye svg { width: 20px; height: 20px; }
+  .pw .input { padding-right: 48px; }
+  .ferr { color: var(--error); font: 500 12px/16px var(--sans); }
+  .errtext { color: var(--error); background: var(--errorC); border-radius: 12px; padding: 10px 12px; font: 500 13px/18px var(--sans); }
+  .note-ok { background: #fff; border-radius: var(--r-card); padding: 18px; box-shadow: var(--sh-card); line-height: 22px; }
+
+  /* ---------- Home (Timeline) ---------- */
+  .banner { position: relative; overflow: hidden; border-radius: 24px; background: var(--g-blush); min-height: 228px; box-shadow: var(--sh-card); margin-top: 6px; }
+  .banner [data-art] { position: absolute; inset: 0 0 0 30%; }
+  .banner::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, #FDEBF1 0%, #FDEBF1 30%, rgba(253,235,241,.8) 48%, rgba(253,235,241,0) 72%); }
+  .banner .txt { position: relative; z-index: 2; padding: 22px 18px; max-width: 64%; }
+  .banner h2 { font-size: 25px; line-height: 30px; letter-spacing: -.4px; margin-bottom: 8px; }
+  .banner p { font-size: 13px; line-height: 19px; margin-bottom: 14px; }
+  .banner .btn { min-height: 40px; padding: 0 16px; font-size: 13px; }
+  .banner [data-flowers] { z-index: 2; width: 120px; height: 120px; right: -40px; top: -40px; }
+  .filters { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 12px; padding: 4px 16px; }
+  .filters::-webkit-scrollbar { display: none; }
+  .filters .chip { white-space: nowrap; background: #fff; box-shadow: inset 0 0 0 1px var(--plum100); }
+  .filters .chip[aria-pressed="true"] { background: var(--g-rose); box-shadow: 0 4px 10px rgba(204,58,108,.25); }
+  .filters .chip .n { font-size: 11px; opacity: .7; }
+  .tools { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .tools .chip { background: #fff; box-shadow: inset 0 0 0 1px var(--plum100); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid .capsule .cover { margin: 6px 6px 0; border-radius: 12px; }
+  .grid .capsule .body { padding: 10px 12px 12px; gap: 4px; }
+  .grid .capsule h3 { font-size: 15px; line-height: 20px; }
+  .grid .meta span.cat { display: none; }
+  .grid .countdown-inline { font-size: 12px; white-space: nowrap; }
+  .grid .countdown-inline svg { display: none; }
+  .grid .on-cover .badge { padding: 3px 8px 3px 6px; font-size: 10px; }
+  .grid.list { grid-template-columns: 1fr; gap: 10px; }
+  .grid.list .capsule { flex-direction: row; align-items: center; }
+  .grid.list .capsule .cover { width: 104px; flex: none; aspect-ratio: 4/3; margin: 6px; }
+  .grid.list .meta span.cat, .grid.list .countdown-inline svg { display: inline-flex; }
+  .from { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--plum600); }
+  .from i { width: 18px; height: 18px; border-radius: 50%; background: linear-gradient(135deg, var(--peach), var(--rose300)); display: grid; place-items: center; font: 500 10px/1 var(--serif); color: var(--wine); font-style: normal; }
+  .empty { grid-column: 1 / -1; text-align: center; padding: 40px 12px; }
+  .empty .glass { width: 46px; height: 58px; margin: 0 auto 16px; color: var(--rose400); }
+  .empty h3 { font-size: 19px; margin-bottom: 6px; }
+  .empty p { color: var(--plum600); font-size: 14px; margin-bottom: 16px; }
+  .sheet-scrim { align-items: end; padding: 0; }
+  .sheet { width: 100%; background: #fff; border-radius: 28px 28px 0 0; padding: 12px 20px 28px; transform: translateY(100%); transition: transform var(--slow) var(--ease); max-height: 86%; overflow-y: auto; }
+  .scrim.open .sheet { transform: none; }
+  .sheet .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--plum100); margin: 0 auto 16px; }
+  .sheet h2 { font-size: 22px; margin-bottom: 16px; }
+  .sheet .group { margin-bottom: 20px; }
+  .sheet .group .label { display: block; margin-bottom: 10px; }
+
+  /* ---------- Editor ---------- */
+  .cover-zone { position: relative; aspect-ratio: 16 / 11; border-radius: var(--r-card); overflow: hidden; box-shadow: var(--sh-card); background: var(--g-blush); }
+  .cover-zone [data-art] { position: absolute; inset: 0; }
+  .cover-zone::after { content: ""; position: absolute; inset: 50% 0 0; background: linear-gradient(transparent, rgba(37,35,74,.4)); pointer-events: none; }
+  .cover-zone .change { position: absolute; z-index: 1; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(255,255,255,.92); color: var(--wine); }
+  .cover-zone.empty::after { display: none; }
+  .cover-zone .pick { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; border: 0; background: none; cursor: pointer; color: var(--wine); font: 500 14px/20px var(--sans); text-align: center; }
+  .cover-zone .pick span.c { width: 56px; height: 56px; border-radius: 50%; background: #fff; display: grid; place-items: center; color: var(--rose600); box-shadow: var(--sh-card); }
+  .cover-zone .pick svg { width: 24px; height: 24px; }
+  .ed { display: grid; gap: 18px; margin-top: 18px; }
+  .ed .card { padding: 16px; display: grid; gap: 16px; }
+  .ed h2.sub { font-size: 19px; display: flex; align-items: baseline; gap: 8px; }
+  .ed h2.sub small { font: 500 13px/18px var(--sans); color: var(--plum600); }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .ai-btn { background: var(--rose50); color: var(--rose700); }
+  .err { color: var(--error); font: 500 13px/18px var(--sans); display: flex; gap: 6px; align-items: center; }
+  .err svg { width: 16px; height: 16px; }
+  .input.invalid { border-color: var(--error); box-shadow: 0 0 0 4px rgba(179,38,30,.1); }
+  .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .ph-item { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; border: 0; padding: 0; cursor: pointer; transition: transform var(--fast) var(--ease); }
+  .ph-item:active { transform: scale(.96); }
+  .ph-item [data-art] { position: absolute; inset: 0; }
+  .ph-item .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 8px 6px; background: linear-gradient(transparent, rgba(37,35,74,.6)); color: #fff; font: 500 11px/14px var(--sans); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ph-item[aria-pressed="true"] { outline: 3px solid var(--rose500); outline-offset: 2px; }
+  .upload { aspect-ratio: 1; border-radius: 14px; border: 1.5px dashed var(--rose300); background: var(--rose50); color: var(--rose700); display: grid; place-content: center; justify-items: center; gap: 6px; font: 600 12px/16px var(--sans); cursor: pointer; }
+  .upload svg { width: 22px; height: 22px; }
+  .photo-edit { padding: 12px; border-radius: 16px; background: var(--rose50); display: grid; grid-template-columns: 60px 1fr; gap: 12px; }
+  .photo-edit [data-art] { aspect-ratio: 1; border-radius: 10px; }
+  .ceremony { position: absolute; inset: 0; z-index: 80; background: var(--g-night); display: grid; place-items: center; opacity: 0; visibility: hidden; transition: opacity 300ms var(--ease); }
+  .ceremony.on { opacity: 1; visibility: visible; }
+  .ceremony .env { width: 170px; height: 124px; position: relative; }
+  .ceremony .card-fly { position: absolute; left: 20px; right: 20px; top: -60px; height: 104px; border-radius: 8px; overflow: hidden; }
+  .ceremony.on .card-fly { animation: tuck 700ms var(--ease) forwards; }
+  .ceremony .pocket { position: absolute; inset: 38px 0 0; background: #F6D3DE; border-radius: 6px; clip-path: polygon(0 0, 50% 45%, 100% 0, 100% 100%, 0 100%); }
+  .ceremony .seal { position: absolute; left: 50%; top: 58px; width: 44px; height: 44px; margin-left: -22px; border-radius: 50%; background: var(--g-rose); color: #fff; display: grid; place-items: center; transform: scale(0); box-shadow: 0 4px 12px rgba(0,0,0,.3); }
+  .ceremony.on .seal { animation: stamp 320ms 650ms var(--ease) forwards; }
+  .ceremony .seal svg { width: 22px; height: 22px; }
+  .ceremony p { position: absolute; bottom: 24%; left: 0; right: 0; text-align: center; color: #F7C9D8; font: italic 400 20px/28px var(--serif); }
+  @keyframes tuck { to { top: 28px; } }
+  @keyframes stamp { 70% { transform: scale(1.15); } to { transform: scale(1); } }
+
+  /* ---------- Write with AI ---------- */
+  .ai-intro { color: var(--plum600); margin: 0 0 18px; }
+  .preview { background: #fff; border-radius: var(--r-card); padding: 18px; box-shadow: var(--sh-card); }
+  .preview .lbl { font: 600 12px/16px var(--sans); color: var(--plum600); text-align: center; margin-bottom: 10px; }
+  .preview .msg { font: italic 400 16px/26px var(--serif); color: var(--wine); white-space: pre-line; text-align: center; }
+  .preview .msg .sal { display: block; font-size: 19px; margin-bottom: 4px; }
+  .shimmer { display: grid; gap: 10px; }
+  .shimmer i { height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--rose50), #FFF4F7, var(--rose50)); background-size: 200% 100%; animation: sh 1.2s linear infinite; }
+  .shimmer i:nth-child(2) { width: 85%; } .shimmer i:nth-child(3) { width: 60%; }
+  @keyframes sh { to { background-position: -200% 0; } }
+  .left-today { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--rose50); font: 500 12px/16px var(--sans); color: var(--plum600); margin-top: 12px; }
+  .left-today svg { width: 14px; height: 14px; }
+
+  /* ---------- Notifications ---------- */
+  .nlist { display: grid; gap: 8px; }
+  .nitem { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 14px; border: 0; width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit; transition: transform var(--fast) var(--ease); }
+  .nitem:active { transform: scale(.98); }
+  .nitem .ic { width: 44px; height: 44px; border-radius: 50%; background: var(--rose50); color: var(--rose600); display: grid; place-items: center; }
+  .nitem .ic svg { width: 20px; height: 20px; }
+  .nitem .t { font: 500 13px/18px var(--sans); color: var(--plum600); }
+  .nitem b { display: block; font: 500 15px/20px var(--serif); color: var(--wine); }
+  .nitem small { font-size: 12px; color: var(--plum600); }
+  .nitem.unread .t { color: var(--rose700); font-weight: 600; }
+  .nitem.unread::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--rose600); }
+
+  /* ---------- Profile ---------- */
+  .who { text-align: center; padding: 8px 0 20px; }
+  .who .ava { position: relative; width: 96px; height: 96px; margin: 0 auto 12px; }
+  .who .ava .avatar { width: 96px; height: 96px; font-size: 38px; box-shadow: 0 0 0 4px #fff, 0 8px 24px rgba(168,42,91,.2); }
+  .who .ava button { position: absolute; right: -2px; bottom: -2px; width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--bg); background: var(--g-rose); color: #fff; display: grid; place-items: center; cursor: pointer; }
+  .who .ava button svg { width: 16px; height: 16px; }
+  .who h2 { font-size: 22px; }
+  .who p { color: var(--plum600); font-size: 14px; }
+  .settings { padding: 6px 16px; }
+  .settings > * + * { border-top: 1px solid var(--plum100); }
+  .srow { display: flex; align-items: center; gap: 12px; padding: 14px 0; min-height: 64px; width: 100%; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+  .srow > svg { width: 20px; height: 20px; color: var(--rose600); flex: none; }
+  .srow .txt { flex: 1; }
+  .srow b { display: block; font: 600 14px/20px var(--sans); color: var(--wine); }
+  .srow small { font-size: 12px; line-height: 16px; color: var(--plum600); }
+  .srow .chev { width: 18px; height: 18px; color: var(--plum400); transform: rotate(-90deg); }
+  .switch { appearance: none; width: 48px; height: 28px; border-radius: 14px; background: var(--plum100); position: relative; cursor: pointer; transition: background var(--base); flex: none; margin: 0; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform var(--base) var(--ease); }
+  .switch:checked { background: var(--rose600); }
+  .switch:checked::after { transform: translateX(20px); }
+  .status { min-height: 20px; font: 500 13px/18px var(--sans); color: var(--success); text-align: center; margin-top: 10px; }
+  .tz-list { display: grid; max-height: 320px; overflow-y: auto; margin-top: 12px; }
+  .tz-list button { text-align: left; border: 0; background: none; padding: 12px 8px; border-radius: 12px; font: 500 14px/20px var(--sans); color: var(--plum); cursor: pointer; display: flex; justify-content: space-between; }
+  .tz-list button:hover { background: var(--rose50); }
+  .tz-list button[aria-selected="true"] { color: var(--rose700); background: var(--rose50); }
+
+  /* ---------- Locked ---------- */
+  .night-hero { position: relative; background: var(--g-night); color: #fff; text-align: center; padding: calc(var(--sb) + 10px) 18px 34px; border-radius: 0 0 32px 32px; overflow: hidden; }
+  .night-hero .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .night-hero .icon-btn { color: #fff; }
+  .night-hero .icon-btn:hover { background: rgba(255,255,255,.08); }
+  .night-hero .glass { width: 150px; height: 195px; margin: 4px auto 14px; }
+  .night-hero h1 { color: #fff; font-size: 26px; line-height: 32px; }
+  .night-hero .when { color: var(--starlight); font-size: 13px; margin: 4px 0 18px; }
+  .night-hero .lbl { margin-bottom: 4px; font-size: 15px; }
+  .night-hero .script { color: #F7C9D8; font-size: 19px; margin-top: 16px; }
+  .tile { min-width: 64px; } .tile b { font-size: 38px; line-height: 46px; } .tiles .colon { font-size: 30px; line-height: 44px; }
+  .info { margin: 16px; padding: 16px; display: grid; gap: 12px; }
+  .info dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; font-size: 14px; }
+  .info dt { color: var(--plum600); } .info dd { margin: 0; color: var(--wine); font-weight: 500; }
+
+  /* ---------- Unlocked ---------- */
+  .dawn { position: absolute; inset: 0; z-index: 75; background: linear-gradient(180deg, #25234A 0%, #6E4A6E 50%, #F6C9D6 100%); background-size: 100% 300%; background-position: 0 0; pointer-events: none; opacity: 0; }
+  .dawn.play { animation: dawn 1200ms var(--ease-soft) forwards; }
+  @keyframes dawn { 0% { opacity: 1; background-position: 0 0; } 75% { opacity: 1; background-position: 0 100%; } 100% { opacity: 0; background-position: 0 100%; } }
+  .open-hero { background: var(--g-blush); padding: calc(var(--sb) + 10px) 16px 28px; position: relative; overflow: hidden; }
+  .open-hero > [data-flowers] { width: 170px; height: 170px; right: -60px; top: 10px; }
+  .letter { position: relative; z-index: 1; background: #FFFDF9; border-radius: 6px; padding: 26px 22px 24px; margin-top: 14px; box-shadow: 0 6px 16px rgba(74,31,61,.08), 0 24px 48px rgba(168,42,91,.14);
+    background-image: repeating-linear-gradient(transparent 0 27px, #F8E6EC 27px 28px); background-position: 0 66px; }
+  .letter h1 { font-style: italic; font-weight: 400; font-size: 26px; line-height: 32px; text-align: center; margin-bottom: 12px; }
+  .letter p { font: italic 400 16px/28px var(--serif); color: var(--wine); white-space: pre-line; text-align: center; }
+  .unlock-in .letter { animation: letterIn 700ms var(--ease) 900ms both; }
+  @keyframes letterIn { from { opacity: 0; transform: translateY(30px) scale(.97); } to { opacity: 1; transform: none; } }
+  .pols { display: flex; justify-content: center; margin: 26px 0 18px; }
+  .pols figure { width: 34%; margin: 0 -4%; background: #fff; padding: 6px 6px 22px; border-radius: 4px; box-shadow: var(--sh-raised); }
+  .pols figure:nth-child(1) { transform: rotate(-8deg); } .pols figure:nth-child(2) { transform: translateY(-10px) rotate(2deg); z-index: 1; } .pols figure:nth-child(3) { transform: rotate(9deg); }
+  .pols [data-art] { aspect-ratio: 1; }
+  .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .gallery button { aspect-ratio: 1; border: 0; padding: 0; border-radius: 12px; overflow: hidden; cursor: pointer; position: relative; }
+  .gallery [data-art] { position: absolute; inset: 0; }
+  .lightbox .dialog { padding: 12px; }
+  .lightbox [data-art] { aspect-ratio: 4/3; border-radius: 14px; }
+  .lightbox p { margin-top: 12px; font: italic 400 17px/24px var(--serif); color: var(--wine); }
+
+  /* ---------- Screen index beside the phone (desktop only) ---------- */
+  .jump { width: 230px; align-self: center; }
+  .jump h2 { font-size: 22px; margin-bottom: 4px; }
+  .jump p { font-size: 13px; color: var(--plum600); margin-bottom: 14px; }
+  .jump ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; counter-reset: j; }
+  .jump a { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 12px; color: var(--plum); font: 500 14px/20px var(--sans); text-decoration: none; transition: background var(--fast); }
+  .jump a::before { counter-increment: j; content: counter(j); width: 22px; height: 22px; border-radius: 50%; background: var(--rose50); color: var(--rose700); font: 600 11px/22px var(--sans); text-align: center; flex: none; }
+  .jump a:hover { background: #fff; }
+  .jump a[aria-current="true"] { background: #fff; color: var(--rose700); box-shadow: var(--sh-card); }
+  @media (max-width: 860px) { .jump { display: none; } }
+</style>
+</head>
+<body>
+
+<nav class="jump" aria-label="Prototype screens">
+  <h2>TimeCapsule</h2>
+  <p>Mobile prototype · every screen</p>
+  <ol>
+    <li><a href="#/splash">Splash</a></li><li><a href="#/welcome">Landing</a></li><li><a href="#/signup">Sign up</a></li>
+    <li><a href="#/check-email">Check your email</a></li><li><a href="#/login">Log in</a></li><li><a href="#/forgot">Forgot password</a></li>
+    <li><a href="#/reset">Reset password</a></li><li><a href="#/home">Home (Timeline)</a></li><li><a href="#/editor/new">New capsule</a></li>
+    <li><a href="#/editor/2">Edit draft</a></li><li><a href="#/ai">Write with AI</a></li><li><a href="#/notifications">Notifications</a></li>
+    <li><a href="#/profile">Profile settings</a></li><li><a href="#/locked/5">Capsule (locked)</a></li><li><a href="#/unlocked/8">Capsule (unlocked)</a></li>
+  </ol>
+</nav>
+
+<div class="device" id="device">
+  <div class="sb" aria-hidden="true"><span>9:41</span><i>●●● ▮</i></div>
+  <div class="vp" id="vp">
+
+    <!-- 2. Landing -->
+    <section class="screen welcome" id="s-welcome" aria-label="Welcome">
+      <div class="top"><a class="logo" href="#/welcome" id="welcome-logo"><span data-logo></span>TimeCapsule</a><a class="btn btn-primary btn-sm" href="#/signup">Get started</a></div>
+      <div class="hero">
+        <h1>Your memories deserve a place <span class="accent">in time.</span></h1>
+        <p class="lead">Capture today, revisit tomorrow. Create your digital time capsule.</p>
+        <a class="btn btn-primary btn-lg btn-block" href="#/signup">Create your account <span data-icon="arrow" data-class="go"></span></a>
+        <span class="or">or <a href="#/login">Log in</a></span>
+        <div class="photo" aria-hidden="true">
+          <div data-flowers="right" class="tr sway"></div>
+          <figure class="polaroid float"><div data-art="couple"></div><figcaption>A little piece of today,<br>for tomorrow. <span class="heart">&#9825;</span></figcaption></figure>
+          <div data-flowers="left" class="bl"></div>
+        </div>
+      </div>
+      <ol class="steps" aria-label="How it works">
+        <li class="card step"><div class="ic"><span data-icon="edit"></span></div><div><h3>Write</h3><p>A title, a category, your message and up to 30 photos. AI can help you start.</p></div></li>
+        <li class="card step"><div class="ic"><span data-icon="lock"></span></div><div><h3>Seal</h3><p>Choose who it is for and the day it opens. Once sealed, nobody can change it.</p></div></li>
+        <li class="card step"><div class="ic"><span data-icon="bell"></span></div><div><h3>Open on the day</h3><p>It unlocks at midnight on the date. Reminders come 7 days and 1 day before.</p></div></li>
+      </ol>
+      <div class="end"><h2>Write the letter your future self will thank you for.</h2><a class="btn btn-primary btn-block" href="#/signup">Create your account</a><p class="help" style="margin-top:12px">English only for now.</p></div>
+    </section>
+
+    <!-- 3. Sign up -->
+    <section class="screen auth" id="s-signup" aria-labelledby="su-t">
+      <div data-flowers="right" class="sway"></div>
+      <a class="logo" href="#/welcome"><span data-logo></span>TimeCapsule</a>
+      <h1 id="su-t">Create your account</h1>
+      <p class="sub">Start your journey of memories</p>
+      <form id="f-signup" novalidate>
+        <div class="field"><label for="su-name" class="sr-only">Full name</label><div class="with-icon"><span data-icon="user"></span><input class="input" id="su-name" maxlength="80" placeholder="Full name" autocomplete="name"></div><span class="ferr" data-for="su-name"></span></div>
+        <div class="field"><label for="su-email" class="sr-only">Email</label><div class="with-icon"><span data-icon="mail"></span><input class="input" id="su-email" type="email" placeholder="Email address" autocomplete="email"></div><span class="ferr" data-for="su-email"></span></div>
+        <div class="field"><label for="su-pw" class="sr-only">Password</label><div class="with-icon pw"><span data-icon="lock"></span><input class="input" id="su-pw" type="password" placeholder="Password" autocomplete="new-password"><button type="button" class="eye" aria-label="Show password"><span data-icon="eye"></span></button></div><span class="ferr" data-for="su-pw"></span></div>
+        <button class="btn btn-primary btn-lg btn-block">Sign up</button>
+      </form>
+      <p class="alt">Already have an account? <a href="#/login">Log in</a></p>
+      <div data-flowers="left" class="low"></div>
+    </section>
+
+    <!-- 4. Check your email -->
+    <section class="screen auth center" id="s-check-email" aria-labelledby="ce-t">
+      <div data-flowers="right" class="sway"></div>
+      <a class="logo" href="#/welcome"><span data-logo></span>TimeCapsule</a>
+      <div class="illus" aria-hidden="true"><svg viewBox="0 0 160 130"><defs><linearGradient id="env" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FBD3DF"/><stop offset="1" stop-color="#F3A9C0"/></linearGradient></defs>
+        <rect x="18" y="40" width="124" height="82" rx="10" fill="url(#env)"/><path d="M18 50l62 40 62-40" fill="none" stroke="#fff" stroke-width="3"/><path d="M38 40V22h84v18" fill="#fff" opacity=".9"/>
+        <circle cx="80" cy="34" r="20" fill="#CC3A6C"/><path d="M71 34l6 6 12-12" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M130 20c3-5 9-5 10 0-1 5-7 5-10 0z" fill="#F3A9C0"/><path d="M20 26c3-5 9-5 10 0-1 5-7 5-10 0z" fill="#F7C4D3"/></svg></div>
+      <h1 id="ce-t">Check your email</h1>
+      <p class="sub">We sent you a link to verify your email. It works for 24 hours. Open it, then log in.</p>
+      <a class="btn btn-primary btn-lg btn-block" href="#/login">Go to Log in</a>
+      <p class="alt">Didn't get it? <a href="#/signup">Sign up again</a></p>
+    </section>
+
+    <!-- 5. Log in -->
+    <section class="screen auth" id="s-login" aria-labelledby="li-t">
+      <div data-flowers="right" class="sway"></div>
+      <a class="logo" href="#/welcome"><span data-logo></span>TimeCapsule</a>
+      <h1 id="li-t">Welcome back</h1>
+      <p class="sub">Log in to continue your journey</p>
+      <form id="f-login" novalidate>
+        <div class="field"><label for="li-email" class="sr-only">Email</label><div class="with-icon"><span data-icon="mail"></span><input class="input" id="li-email" type="email" placeholder="Email address" autocomplete="email"></div></div>
+        <div class="field"><label for="li-pw" class="sr-only">Password</label><div class="with-icon pw"><span data-icon="lock"></span><input class="input" id="li-pw" type="password" placeholder="Password" autocomplete="current-password"><button type="button" class="eye" aria-label="Show password"><span data-icon="eye"></span></button></div></div>
+        <div class="row-end"><a href="#/forgot" style="font-size:14px">Forgot password?</a></div>
+        <p class="errtext" id="li-err" role="alert" hidden></p>
+        <button class="btn btn-primary btn-lg btn-block">Log in</button>
+      </form>
+      <p class="alt">Don't have an account? <a href="#/signup">Create an account</a></p>
+      <div data-flowers="left" class="low"></div>
+    </section>
+
+    <!-- 6. Forgot password -->
+    <section class="screen auth center" id="s-forgot" aria-labelledby="fp-t">
+      <div data-flowers="right" class="sway"></div>
+      <a class="logo" href="#/welcome"><span data-logo></span>TimeCapsule</a>
+      <div class="illus" aria-hidden="true"><svg viewBox="0 0 160 130"><circle cx="80" cy="70" r="54" fill="#FCE3EB"/><path d="M60 62V48a20 20 0 0 1 40 0v14" fill="none" stroke="#CC3A6C" stroke-width="9" stroke-linecap="round"/><rect x="46" y="60" width="68" height="52" rx="12" fill="#CC3A6C"/><circle cx="80" cy="82" r="6" fill="#fff"/><rect x="77.5" y="84" width="5" height="13" rx="2.5" fill="#fff"/><path d="M128 30c3-5 9-5 10 0-1 5-7 5-10 0z" fill="#F3A9C0"/></svg></div>
+      <h1 id="fp-t">Forgot password</h1>
+      <div id="fp-form">
+        <p class="sub">Enter your email address and we'll send you a reset link.</p>
+        <form id="f-forgot" novalidate><div class="field"><label for="fp-email" class="sr-only">Email</label><div class="with-icon"><span data-icon="mail"></span><input class="input" id="fp-email" type="email" placeholder="Email address" autocomplete="email"></div></div><button class="btn btn-primary btn-lg btn-block">Send reset link</button></form>
+      </div>
+      <p class="note-ok" id="fp-sent" role="status" hidden>If an account exists for that email, we sent a link to reset your password. It works for 1 hour.</p>
+      <p class="alt"><a href="#/login">Back to Log in</a></p>
+    </section>
+
+    <!-- 7. Reset password -->
+    <section class="screen auth center" id="s-reset" aria-labelledby="rp-t">
+      <div data-flowers="right" class="sway"></div>
+      <a class="logo" href="#/welcome"><span data-logo></span>TimeCapsule</a>
+      <div class="illus" aria-hidden="true"><svg viewBox="0 0 160 130"><circle cx="80" cy="68" r="54" fill="#FCE3EB"/><path d="M80 20l40 15v28c0 26-17 40-40 47-23-7-40-21-40-47V35z" fill="#CC3A6C"/><path d="M80 30l30 11v22c0 20-13 31-30 37z" fill="#fff" opacity=".18"/><path d="M64 66l11 11 21-22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <h1 id="rp-t">Reset password</h1>
+      <div id="rp-form">
+        <p class="sub">Create a new password for your account.</p>
+        <form id="f-reset" novalidate style="text-align:left"><div class="field"><label for="rp-pw" class="sr-only">New password</label><div class="with-icon pw"><span data-icon="lock"></span><input class="input" id="rp-pw" type="password" placeholder="New password" autocomplete="new-password"><button type="button" class="eye" aria-label="Show password"><span data-icon="eye"></span></button></div><span class="ferr" data-for="rp-pw"></span></div><button class="btn btn-primary btn-lg btn-block">Set new password</button></form>
+      </div>
+      <div id="rp-done" hidden><p class="note-ok" role="status">Your password is changed. Log in with your new password.</p><a class="btn btn-primary btn-lg btn-block" style="margin-top:18px" href="#/login">Go to Log in</a></div>
+    </section>
+
+    <!-- 8. Home (Timeline) -->
+    <section class="screen" id="s-home" aria-label="Home">
+      <div class="hdr"><a class="logo" href="#/home"><span data-logo></span>TimeCapsule</a>
+        <a class="icon-btn" href="#/notifications" aria-label="Notifications"><span data-icon="bell"></span><span class="dot-badge unread-n" aria-hidden="true">3</span></a>
+        <a class="icon-btn" href="#/profile" aria-label="Profile settings"><span class="avatar" aria-hidden="true">P</span></a></div>
+      <div class="pad">
+        <section class="banner" aria-labelledby="bn-t">
+          <div data-art="hat"></div><div data-flowers="right" class="sway"></div>
+          <div class="txt"><h2 id="bn-t">Your memories deserve a place <span class="accent">in time.</span></h2><p>Capture, save and revisit your special moments.</p>
+            <a class="btn btn-primary" href="#/editor/new">Create a capsule <span data-icon="arrow" data-class="go"></span></a></div>
+        </section>
+        <div class="sec-row"><h2>Your capsules</h2><span class="help" id="count" aria-live="polite"></span></div>
+        <div class="filters" role="group" aria-label="Status" id="st-bar"></div>
+        <div class="tools">
+          <button class="chip" id="open-filters"><span data-icon="filter"></span>Filters</button>
+          <div class="seg" role="group" aria-label="Sort"><button aria-pressed="true" data-sort="soonest">Soonest</button><button aria-pressed="false" data-sort="recent">Recent</button></div>
+          <div class="seg" role="group" aria-label="View"><button aria-pressed="true" data-view="grid" aria-label="Grid view"><span data-icon="grid"></span></button><button aria-pressed="false" data-view="list" aria-label="List view"><span data-icon="list"></span></button></div>
+        </div>
+        <div class="grid" id="grid" aria-label="Capsules"></div>
+      </div>
+    </section>
+
+    <!-- 9. Editor (new + edit draft) -->
+    <section class="screen" id="s-editor" aria-labelledby="ed-t">
+      <div class="hdr"><a class="icon-btn back" href="#/home" aria-label="Back to Home"><span data-icon="back"></span></a><h1 id="ed-t"><span id="ed-title">Edit capsule</span> <span class="badge draft" style="box-shadow:inset 0 0 0 1px var(--rose200)"><span data-icon="edit"></span>Draft</span></h1></div>
+      <form class="pad" id="ed-form" novalidate onsubmit="return false">
+        <div class="cover-zone" id="cover"></div>
+        <div class="ed">
+          <div class="card">
+            <div class="field"><label for="ed-name">Title</label><input class="input" id="ed-name" maxlength="80" placeholder="Give your capsule a title"><div class="counter" id="ed-name-c"></div></div>
+            <div class="field" role="radiogroup" aria-labelledby="ed-cat-l"><span class="label" id="ed-cat-l">Category</span><div class="chips" id="ed-cats"></div><p class="err" id="ed-cat-err" hidden><span data-icon="x"></span>Choose a category to seal.</p></div>
+            <div class="field" id="ed-custom-f" hidden><label for="ed-custom">Custom label</label><input class="input" id="ed-custom" maxlength="30" placeholder="For example: Travel"></div>
+            <div class="field"><div class="row-between"><label for="ed-msg">Message</label><a class="btn btn-sm ai-btn" href="#/ai"><span data-icon="sparkle"></span>Write with AI</a></div>
+              <textarea class="input letter" id="ed-msg" maxlength="10000" placeholder="Write something special…"></textarea><div class="counter" id="ed-msg-c"></div></div>
+          </div>
+          <div class="card">
+            <h2 class="sub">Photos <small id="ed-pcount"></small></h2>
+            <div class="photos" id="ed-photos"></div>
+            <div class="photo-edit" id="ed-pedit" hidden></div>
+          </div>
+          <div class="card">
+            <h2 class="sub">When and who</h2>
+            <div class="field"><label for="ed-date">Opening date</label><div class="with-icon"><span data-icon="calendar"></span><input class="input" type="date" id="ed-date"></div><span class="help" id="ed-date-h"></span></div>
+            <div class="field" role="radiogroup" aria-labelledby="ed-rec-l"><span class="label" id="ed-rec-l">Recipient</span><div class="radios" id="ed-recs"></div><p class="err" id="ed-rec-err" hidden><span data-icon="x"></span>Choose a recipient to seal.</p></div>
+            <div id="ed-someone" hidden style="display:grid;gap:12px">
+              <div class="field"><label for="ed-rname">Recipient name</label><input class="input" id="ed-rname" maxlength="80" value="Ayaan Rahman"></div>
+              <div class="field"><label for="ed-remail">Recipient email</label><input class="input" id="ed-remail" type="email" value="ayaan.r@example.com"></div>
+            </div>
+          </div>
+          <button class="btn btn-danger-text" id="ed-del" type="button" style="justify-self:center"><span data-icon="trash"></span>Delete draft</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 10. Write with AI -->
+    <section class="screen" id="s-ai" aria-labelledby="ai-t">
+      <div class="hdr"><a class="icon-btn back" href="#/editor" aria-label="Back to the editor"><span data-icon="back"></span></a><h1 id="ai-t">Write with AI <span data-icon="sparkle"></span></h1></div>
+      <div class="pad">
+        <p class="ai-intro">Let us help you express your feelings for the future you.</p>
+        <div style="display:grid;gap:18px">
+          <div class="field"><label for="ai-desc">What do you want to say?</label><textarea class="input" id="ai-desc" rows="4" maxlength="1000">I'm proud of my little brother for graduating. Remind him of the late nights studying and that home is always here.</textarea><div class="counter" id="ai-desc-c"></div></div>
+          <div class="field" role="radiogroup" aria-labelledby="tone-l"><span class="label" id="tone-l">Choose a tone</span><div class="chips" id="tones"></div></div>
+          <div class="field"><label for="ai-rec">Recipient (optional)</label><input class="input" id="ai-rec" maxlength="100" value="My brother Ayaan"></div>
+          <div class="field"><label for="ai-occ">Occasion (optional)</label><input class="input" id="ai-occ" maxlength="100" value="Graduation"></div>
+          <div id="ai-out" aria-live="polite"></div>
+          <div id="ai-foot" style="display:grid;gap:8px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11. Notifications -->
+    <section class="screen" id="s-notifications" aria-labelledby="nt-t">
+      <div class="hdr"><a class="icon-btn back" href="#/home" aria-label="Back to Home"><span data-icon="back"></span></a><h1 id="nt-t">Notifications</h1></div>
+      <div class="pad"><div class="nlist" id="nlist"></div><button class="btn btn-secondary btn-block" id="more" style="margin-top:14px">Load more</button></div>
+    </section>
+
+    <!-- 12. Profile settings -->
+    <section class="screen" id="s-profile" aria-labelledby="pf-t">
+      <div class="hdr"><a class="icon-btn back" href="#/home" aria-label="Back to Home"><span data-icon="back"></span></a><h1 id="pf-t">Profile settings</h1></div>
+      <div class="pad">
+        <div class="who"><div class="ava"><span class="avatar" aria-hidden="true">P</span><button type="button" id="pf-photo" aria-label="Change photo"><span data-icon="camera"></span></button></div><h2 id="pf-name-h">Prova</h2><p>prova@example.com</p></div>
+        <div class="card" style="padding:16px;display:grid;gap:14px">
+          <div class="field"><label for="pf-name">Full name</label><input class="input" id="pf-name" maxlength="80" value="Prova"><div class="counter" id="pf-name-c"></div></div>
+          <div class="field"><span class="label">Email</span><p class="help" style="font-size:15px;color:var(--plum)">prova@example.com</p></div>
+        </div>
+        <div class="card settings" style="margin-top:12px">
+          <label class="srow"><span data-icon="bell"></span><span class="txt"><b>Reminders</b><small>In-app reminders 7 days and 1 day before a capsule opens</small></span><input type="checkbox" class="switch" id="pf-rem" checked></label>
+          <button class="srow" type="button" id="pf-tz"><span data-icon="globe"></span><span class="txt"><b>Home time zone</b><small id="pf-tz-v">Asia/Dhaka</small></span><span data-icon="chevron" data-class="chev"></span></button>
+          <button class="srow" type="button" id="pf-pw"><span data-icon="lock"></span><span class="txt"><b>Change password</b><small>You stay signed in on this device</small></span><span data-icon="chevron" data-class="chev"></span></button>
+        </div>
+        <button class="btn btn-primary btn-lg btn-block" id="pf-save" style="margin-top:18px">Save changes</button>
+        <p class="status" id="pf-status" role="status"></p>
+        <a class="btn btn-text btn-block" href="#/login" style="margin-top:4px"><span data-icon="logout"></span>Log out</a>
+      </div>
+    </section>
+
+    <!-- 13. Capsule details: locked -->
+    <section class="screen" id="s-locked" aria-labelledby="lk-t">
+      <div class="night-hero night">
+        <div class="bar"><a class="icon-btn" href="#/home" aria-label="Back to Home"><span data-icon="back"></span></a><span class="badge upcoming"><span data-icon="lock"></span>Locked</span></div>
+        <div class="glass" id="lk-glass"></div>
+        <h1 id="lk-t">Graduation Day</h1>
+        <p class="when" id="lk-when"></p>
+        <p class="lbl">Your capsule will open in</p>
+        <div class="tiles" aria-hidden="true"><div class="tile"><b id="td">–</b><span>Days</span></div><span class="colon">:</span><div class="tile"><b id="th">–</b><span>Hours</span></div><span class="colon">:</span><div class="tile"><b id="tm">–</b><span>Mins</span></div></div>
+        <p class="sr-only" id="lk-sr"></p>
+        <p class="script">Until then, keep dreaming… <span class="heart">&#9825;</span></p>
+      </div>
+      <div class="card info">
+        <dl><dt id="lk-who-l">For</dt><dd id="lk-who"></dd><dt>Opens</dt><dd id="lk-date"></dd><dt>Category</dt><dd id="lk-cat"></dd></dl>
+        <p class="help" id="lk-note">The message and photos stay hidden until the day. Not even you can open it early.</p>
+      </div>
+    </section>
+
+    <!-- 14. Capsule details: unlocked -->
+    <section class="screen" id="s-unlocked" aria-labelledby="ul-t">
+      <div class="open-hero">
+        <div data-flowers="right" class="sway"></div>
+        <div class="bar" style="display:flex;justify-content:space-between;align-items:center"><a class="icon-btn back" href="#/home" aria-label="Back to Home" style="margin-left:-8px"><span data-icon="back"></span></a><span class="badge unlocked"><span data-icon="unlock"></span>Unlocked</span></div>
+        <p class="overline" style="text-align:center;margin-top:6px" id="ul-meta"></p>
+        <article class="letter"><h1 id="ul-t">Dear Future Me,</h1><p id="ul-msg"></p></article>
+        <div class="pols" aria-hidden="true"><figure><div data-art="sunset"></div></figure><figure><div data-art="mountains"></div></figure><figure><div data-art="bloom"></div></figure></div>
+        <a class="btn btn-primary btn-lg btn-block" href="#ul-photos" id="ul-explore">Explore your memories</a>
+      </div>
+      <div class="pad" id="ul-photos"><div class="sec-row"><h2>Photos</h2><span class="help">6 photos</span></div><div class="gallery" id="gallery"></div></div>
+    </section>
+  </div>
+
+  <!-- Floating bars -->
+  <nav class="tabbar" aria-label="Main">
+    <a href="#/home" data-tab="home"><span data-icon="home"></span>Home</a>
+    <a href="#/notifications" data-tab="notifications"><span data-icon="bell"></span>Notifications<span class="dot unread-n" aria-label="unread">3</span></a>
+    <a href="#/editor/new" aria-label="New capsule"><span class="plus"><span data-icon="plus"></span></span></a>
+    <a href="#/profile" data-tab="profile"><span data-icon="user"></span>Profile</a>
+  </nav>
+  <div class="actbar"><button class="btn btn-secondary" id="ed-save">Save draft</button><button class="btn btn-primary" id="ed-seal"><span data-icon="lock"></span>Seal capsule</button></div>
+
+  <!-- Overlays -->
+  <div class="splash night" id="splash" role="status" aria-label="Loading TimeCapsule" tabindex="0" hidden>
+    <div class="stars" aria-hidden="true"></div>
+    <div class="col"><div class="mark" id="mark" aria-hidden="true"><span data-logo></span></div><h1 class="word" aria-label="TimeCapsule"></h1>
+      <p class="script tag">Capture today, cherish forever.</p><div class="glass" id="sp-glass" aria-hidden="true"></div><div class="bar" aria-hidden="true"><i></i></div></div>
+    <small>Tap to skip</small>
+  </div>
+  <div class="ceremony" id="ceremony" aria-hidden="true"><div class="env"><div class="card-fly" data-art="couple"></div><div class="pocket"></div><div class="seal"><span data-icon="lock"></span></div></div><p>Sealed. See you on the day.</p></div>
+  <div class="dawn" id="dawn" aria-hidden="true"></div>
+
+  <div class="scrim sheet-scrim" id="sheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"><div class="grab" aria-hidden="true"></div><h2 id="sh-t">Filters</h2>
+    <div class="group"><span class="label">Category</span><div class="chips" id="m-cat"></div></div><div class="group"><span class="label">Role</span><div class="chips" id="m-role"></div></div>
+    <button class="btn btn-primary btn-block" id="apply">Show capsules</button></div></div>
+  <div class="scrim sheet-scrim" id="tz-sheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tz-t"><div class="grab" aria-hidden="true"></div><h2 id="tz-t">Home time zone</h2>
+    <div class="with-icon"><span data-icon="search"></span><input class="input" id="tz-q" placeholder="Search time zones" aria-label="Search time zones"></div><div class="tz-list" id="tz-list" role="listbox" aria-label="Time zones"></div></div></div>
+  <div class="scrim" id="pw-dlg"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="pw-t" style="text-align:left">
+    <div class="icon-circle"><span data-icon="lock"></span></div><h2 id="pw-t" style="text-align:center">Change password</h2>
+    <form id="f-pw" novalidate style="display:grid;gap:12px;margin-top:12px">
+      <div class="field"><label for="pw-cur">Current password</label><div class="pw"><input class="input" id="pw-cur" type="password" autocomplete="current-password"><button type="button" class="eye" aria-label="Show password"><span data-icon="eye"></span></button></div></div>
+      <div class="field"><label for="pw-new">New password</label><div class="pw"><input class="input" id="pw-new" type="password" autocomplete="new-password"><button type="button" class="eye" aria-label="Show password"><span data-icon="eye"></span></button></div><span class="ferr" data-for="pw-new"></span></div>
+      <div class="actions" style="margin-top:8px"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary">Change password</button></div>
+    </form></div></div>
+  <div class="scrim" id="seal-dlg"><div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="sd-t" aria-describedby="sd-m">
+    <div class="icon-circle"><span data-icon="lock"></span></div><h2 id="sd-t">Seal this capsule?</h2><p id="sd-m">You won't be able to change it after sealing.</p>
+    <p id="sd-warn" class="help" style="margin-top:12px;padding:12px;border-radius:12px;background:var(--warningC);color:var(--warning)" hidden></p>
+    <div class="actions"><button class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary" id="sd-ok">Seal</button></div></div></div>
+  <div class="scrim" id="del-dlg"><div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dd-t">
+    <div class="icon-circle" style="background:var(--errorC);color:var(--error)"><span data-icon="trash"></span></div><h2 id="dd-t">Delete this draft?</h2><p>The draft and everything in it will be gone for good.</p>
+    <div class="actions"><button class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-destructive" id="dd-ok">Delete</button></div></div></div>
+  <div class="scrim lightbox" id="lightbox"><div class="dialog" role="dialog" aria-modal="true" aria-label="Photo"><div id="lb-art"></div><p id="lb-cap"></p><div class="actions"><button class="btn btn-secondary" data-close>Close</button></div></div></div>
+</div>
+
+<script src="assets/demo.js?v=6"></script>
+<script src="assets/art.js?v=6"></script>
+<script>
+  // Prototype only: sample data, no network, nothing stored.
+  const $ = id => document.getElementById(id);
+  const device = $('device'), vp = $('vp');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('sp-glass').innerHTML = TC.bigGlass();
+  $('lk-glass').innerHTML = TC.bigGlass().replace(/bg-/g, 'lk-');
+  TC.hydrate();
+
+  // Toast inside the phone frame.
+  const toast = msg => {
+    let t = device.querySelector('.toast');
+    if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); device.append(t); }
+    t.innerHTML = TC.icon('check') + msg; t.classList.add('show');
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2400);
+  };
+  const dialog = (id, onClose) => { const close = TC.openDialog($(id), onClose); $(id).querySelectorAll('[data-close]').forEach(b => b.onclick = close); return close; };
+  document.addEventListener('click', e => { const b = e.target.closest('.eye'); if (!b) return; const i = b.parentElement.querySelector('input'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); });
+
+  // ---------- Data (ADR-0002: Upcoming = sealed and opening within 30 days) ----------
+  const DAY = 86400, now = Date.now();
+  const C = [
+    { t: 'Anniversary Letter', cat: 'Relationship', st: 'upcoming', art: 'sunset', in: 99000, created: 20, role: 'created', to: 'Rafi' },
+    { t: 'Dear Future Me', cat: 'Personal', st: 'upcoming', art: 'letter', in: 12 * DAY + 5 * 3600, created: 18, role: 'created', to: 'Myself' },
+    { t: 'Birthday Wishes for Mum', cat: 'Celebration', st: 'draft', art: 'bloom', in: null, created: 1, role: 'created' },
+    { t: 'Our First Home', cat: 'Relationship', st: 'draft', art: null, in: null, created: 0, role: 'created' },
+    { t: 'Remember This Summer', cat: 'Other', label: 'Travel', st: 'sealed', art: 'beach', in: 96 * DAY, created: 9, role: 'received', from: 'Nadia' },
+    { t: 'Graduation Day', cat: 'Celebration', st: 'sealed', art: 'grad', in: 203 * DAY, created: 14, role: 'created', to: 'Ayaan' },
+    { t: 'Ten Years From Now', cat: 'Personal', st: 'sealed', art: 'mountains', in: 3650 * DAY, created: 3, role: 'created', to: 'Myself' },
+    { t: 'The Day We Met', cat: 'Relationship', st: 'unlocked', art: 'bloom', in: -40 * DAY, created: 380, role: 'received', from: 'Rafi' },
+    { t: 'Mountain Adventure', cat: 'Other', label: 'Travel', st: 'unlocked', art: 'mountains', in: -265 * DAY, created: 400, role: 'created', to: 'Myself',
+      msg: "You've made it! Thank you for believing, for dreaming, and for never giving up.\n\nRemember the cold sunrise at the top, and how small every worry looked from there." },
+  ];
+  const fmt = (s, o = { day: 'numeric', month: 'short', year: 'numeric' }) => new Date(now + s * 1000).toLocaleDateString('en-GB', o);
+  const BADGE = { draft: ['Draft', 'edit'], sealed: ['Sealed', 'lock'], upcoming: ['Upcoming', 'hourglass'], unlocked: ['Unlocked', 'unlock'] };
+  const target = (c, i) => c.st === 'draft' ? `#/editor/${i}` : c.st === 'unlocked' ? `#/unlocked/${i}` : `#/locked/${i}`;
+
+  // ---------- Router ----------
+  const TABS = ['home', 'notifications', 'profile'];
+  const DARK = ['locked'];
+  const hooks = {};
+  let current = '';
+  const route = () => { const [name = 'welcome', id] = location.hash.replace(/^#\/?/, '').split('/'); return { name: name || 'welcome', id }; };
+  const show = () => {
+    let { name, id } = route();
+    if (name === 'splash') { playSplash(); name = 'welcome'; }
+    const s = $('s-' + name) || $('s-welcome');
+    name = s.id.slice(2);
+    if (name !== current || id !== show.id) {
+      document.querySelectorAll('.screen.on').forEach(x => x.classList.remove('on'));
+      s.classList.add('on'); vp.scrollTop = 0;
+    }
+    current = name; show.id = id;
+    device.dataset.screen = name;
+    TABS.includes(name) ? device.dataset.tab = name : delete device.dataset.tab;
+    DARK.includes(name) ? device.dataset.dark = '' : delete device.dataset.dark;
+    document.querySelectorAll('.tabbar [data-tab]').forEach(a => a.dataset.tab === name ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    document.querySelectorAll('.jump a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href').split('/')[1] === name));
+    hooks[name]?.(id);
+  };
+  addEventListener('hashchange', show);
+
+  // ---------- Splash: plays on first load and from the index ----------
+  const splash = $('splash'), mark = $('mark');
+  splash.querySelector('.word').innerHTML = [...'TimeCapsule'].map((c, i) => `<span aria-hidden="true" style="--i:${i}">${c}</span>`).join('');
+  let spTimer, leaving = false;
+  function playSplash() {
+    if (reduce) return;
+    leaving = false; mark.classList.remove('moving'); mark.style.transform = mark.style.color = '';
+    splash.classList.remove('leaving'); splash.style.clipPath = ''; splash.hidden = false;
+    splash.getAnimations({ subtree: true }).forEach(a => { a.cancel(); a.play(); });
+    clearTimeout(spTimer); spTimer = setTimeout(exitSplash, 3500); splash.focus();
+  }
+  function exitSplash() {
+    if (leaving || splash.hidden) return; leaving = true; clearTimeout(spTimer);
+    splash.getAnimations({ subtree: true }).filter(a => a.effect?.getTiming().iterations !== Infinity).forEach(a => a.finish());
+    const dev = device.getBoundingClientRect(), logo = document.querySelector('.screen.on .logo svg');
+    const to = logo ? logo.getBoundingClientRect() : { left: dev.left + dev.width / 2 - 11, top: dev.top + 60, width: 22, height: 28 };
+    const from = mark.getBoundingClientRect();
+    const cx = to.left + to.width / 2, cy = to.top + to.height / 2;
+    splash.style.clipPath = `circle(150% at ${cx - dev.left}px ${cy - dev.top}px)`; splash.offsetWidth;
+    mark.classList.add('moving');
+    mark.style.transform = `translate(${cx - (from.left + from.width / 2)}px, ${cy - (from.top + from.height / 2)}px) scale(${to.height / from.height})`;
+    mark.style.color = 'var(--rose600)';
+    splash.classList.add('leaving'); splash.style.clipPath = `circle(0px at ${cx - dev.left}px ${cy - dev.top}px)`;
+    setTimeout(() => { splash.hidden = true; }, 780);
+  }
+  splash.addEventListener('click', exitSplash);
+  splash.addEventListener('keydown', e => { if (['Escape', 'Enter', ' '].includes(e.key)) exitSplash(); });
+
+  // ---------- Auth (copy and rules follow the real app) ----------
+  const ferr = (id, msg) => { device.querySelector(`.ferr[data-for="${id}"]`).textContent = msg || ''; $(id).classList.toggle('invalid', !!msg); };
+  const strong = v => v.length >= 8 && /[A-Za-z]/.test(v) && /\d/.test(v);
+  $('f-signup').onsubmit = e => {
+    e.preventDefault();
+    const n = $('su-name').value.trim(), m = $('su-email').value.trim(), p = $('su-pw').value;
+    ferr('su-name', n ? '' : 'Enter your name.');
+    ferr('su-email', /^\S+@\S+\.\S+$/.test(m) ? '' : 'Enter a valid email.');
+    ferr('su-pw', strong(p) ? '' : 'Use at least 8 characters, with a letter and a number.');
+    if (n && /^\S+@\S+\.\S+$/.test(m) && strong(p)) location.hash = '#/check-email';
+  };
+  $('f-login').onsubmit = e => {
+    e.preventDefault();
+    const ok = $('li-email').value.trim() && $('li-pw').value;
+    $('li-err').hidden = !!ok; $('li-err').textContent = 'Email or password is incorrect.';
+    if (ok) { location.hash = '#/home'; toast('Welcome back, Prova.'); }
+  };
+  $('f-forgot').onsubmit = e => { e.preventDefault(); $('fp-form').hidden = true; $('fp-sent').hidden = false; };
+  hooks.forgot = () => { $('fp-form').hidden = false; $('fp-sent').hidden = true; };
+  $('f-reset').onsubmit = e => {
+    e.preventDefault();
+    const ok = strong($('rp-pw').value); ferr('rp-pw', ok ? '' : 'Use at least 8 characters, with a letter and a number.');
+    if (ok) { $('rp-form').hidden = true; $('rp-done').hidden = false; }
+  };
+  hooks.reset = () => { $('rp-form').hidden = false; $('rp-done').hidden = true; };
+
+  // ---------- Home ----------
+  const state = { status: '', cat: '', role: '', sort: 'soonest', view: 'grid' };
+  const card = (c, i, k) => {
+    const [label, ic] = BADGE[c.st];
+    const cover = c.art ? `<div data-art="${c.art}"></div>` : `<div class="ph">${TC.icon('image', 'style="width:26px;height:26px"')}</div>`;
+    const date = c.in === null ? 'No date yet' : (c.st === 'unlocked' ? 'Opened ' : 'Opens ') + fmt(c.in);
+    const timer = (c.st === 'sealed' || c.st === 'upcoming') ? `<span class="countdown-inline">${TC.icon('clock')}<span data-opens-in="${c.in}"></span></span>` : '';
+    const who = c.role === 'received' ? `<span class="from"><i aria-hidden="true">${c.from[0]}</i>From ${c.from}</span>` : '';
+    return `<a class="card capsule reveal" style="--i:${k}" href="${target(c, i)}" aria-label="${c.t}, ${label}">
+      <div class="cover">${cover}<div class="on-cover"><span class="badge ${c.st}">${TC.icon(ic)}${label}</span></div></div>
+      <div class="body"><h3>${c.t}</h3><div class="meta"><span class="cat">${TC.icon('tag')}${c.label || c.cat}</span><span>${TC.icon('calendar')}${date}</span></div>${timer}${who}</div></a>`;
+  };
+  const renderHome = () => {
+    const n = s => C.filter(c => !s || c.st === s).length;
+    $('st-bar').innerHTML = [['', 'All'], ['draft', 'Draft'], ['sealed', 'Sealed'], ['upcoming', 'Upcoming'], ['unlocked', 'Unlocked']]
+      .map(([v, l]) => `<button class="chip" aria-pressed="${state.status === v}" data-status="${v}">${l} <span class="n">${n(v)}</span></button>`).join('');
+    device.querySelectorAll('[data-sort]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sort === state.sort));
+    device.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === state.view));
+    let list = C.map((c, i) => [c, i]).filter(([c]) => (!state.status || c.st === state.status) && (!state.cat || c.cat === state.cat) && (!state.role || c.role === state.role));
+    // Opening soonest: dated first ascending, undated last (D-17). Recent: newest created first.
+    list.sort(state.sort === 'recent' ? ([a], [b]) => a.created - b.created : ([a], [b]) => (a.in === null) - (b.in === null) || (a.in ?? 0) - (b.in ?? 0) || a.created - b.created);
+    $('count').textContent = `${list.length} of ${C.length}`;
+    $('grid').className = 'grid' + (state.view === 'list' ? ' list' : '');
+    $('grid').innerHTML = list.length ? list.map(([c, i], k) => card(c, i, k)).join('')
+      : `<div class="empty"><div class="glass">${TC.hourglass()}</div><h3>No capsules match these filters.</h3><p>Try another status or category.</p><button class="btn btn-primary" data-clear>Clear filters</button></div>`;
+    window.paintArt(); TC.arm();
+  };
+  hooks.home = renderHome;
+  device.addEventListener('click', e => {
+    const b = e.target.closest('#s-home button'); if (!b) return;
+    if (b.dataset.status !== undefined) state.status = b.dataset.status;
+    else if (b.dataset.sort) state.sort = b.dataset.sort;
+    else if (b.dataset.view) state.view = b.dataset.view;
+    else if (b.hasAttribute('data-clear')) Object.assign(state, { status: '', cat: '', role: '' });
+    else return;
+    renderHome();
+  });
+  const fillSheet = () => {
+    const chips = (el, opts, key) => $(el).innerHTML = opts.map(([v, l]) => `<button class="chip" aria-pressed="${state[key] === v}" data-m="${key}" data-v="${v}">${l}</button>`).join('');
+    chips('m-cat', [['', 'All'], ['Personal', 'Personal'], ['Celebration', 'Celebration'], ['Relationship', 'Relationship'], ['Other', 'Other']], 'cat');
+    chips('m-role', [['', 'Created and received'], ['created', 'Created by me'], ['received', 'Received']], 'role');
+  };
+  let closeSheet;
+  $('open-filters').onclick = () => { fillSheet(); closeSheet = dialog('sheet'); };
+  $('sheet').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { state[b.dataset.m] = b.dataset.v; fillSheet(); } });
+  $('apply').onclick = () => { closeSheet?.(); renderHome(); };
+
+  // ---------- Editor ----------
+  const CATS = ['Personal', 'Celebration', 'Relationship', 'Other'];
+  const RECS = [['none', 'Not yet'], ['self', 'Myself'], ['other', 'Someone else']];
+  const ARTS = ['sunset', 'bloom', 'mountains', 'beach', 'letter'], CAPS = ['The night before', 'Mum’s flowers', 'Class trip', 'Cox’s Bazar', 'Your first letter'];
+  const iso = d => d.toISOString().slice(0, 10);
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  const ed = { id: null, cat: '', rec: 'none', photos: 0, sel: 0, cover: null, tried: false };
+  const counter = (input, out, max) => { const n = input.value.length; out.textContent = n >= max * .8 ? `${n.toLocaleString()} / ${max.toLocaleString()}` : ''; out.classList.toggle('limit', n >= max); };
+  const drawCover = () => {
+    const z = $('cover'); z.classList.toggle('empty', !ed.cover);
+    z.innerHTML = ed.cover ? `<div data-art="${ed.cover}" role="img" aria-label="Cover image"></div><button type="button" class="btn btn-sm change" id="cv-btn">${TC.icon('camera')}Change cover</button>`
+      : `<button type="button" class="pick" id="cv-btn"><span class="c">${TC.icon('camera')}</span>Upload a cover photo<br><span class="help">JPG, PNG or WebP, up to 10 MB</span></button>`;
+    window.paintArt();
+  };
+  const drawEd = () => {
+    $('ed-cats').innerHTML = CATS.map(v => `<button type="button" class="chip" role="radio" aria-checked="${ed.cat === v}" data-cat="${v}">${v}</button>`).join('');
+    $('ed-recs').innerHTML = RECS.map(([v, l]) => `<label class="radio"><input type="radio" name="rec" value="${v}" ${ed.rec === v ? 'checked' : ''}>${l}</label>`).join('');
+    $('ed-custom-f').hidden = ed.cat !== 'Other'; $('ed-someone').hidden = ed.rec !== 'other';
+    $('ed-pcount').textContent = `${ed.photos} of 30`;
+    $('ed-photos').innerHTML = ARTS.slice(0, ed.photos).map((a, i) => `<button type="button" class="ph-item" aria-pressed="${ed.sel === i}" data-photo="${i}" aria-label="Photo ${i + 1}: ${CAPS[i]}"><div data-art="${a}"></div><span class="cap">${CAPS[i]}</span></button>`).join('')
+      + `<button type="button" class="upload" id="add-ph">${TC.icon('upload')}Add photos</button>`;
+    $('ed-pedit').hidden = !ed.photos;
+    $('ed-pedit').innerHTML = ed.photos ? `<div data-art="${ARTS[ed.sel]}"></div><div style="display:grid;gap:10px"><div class="field"><label for="cap">Caption</label><input class="input" id="cap" maxlength="150" value="${CAPS[ed.sel]}"></div><div class="field"><label for="pdesc">Description</label><textarea class="input" id="pdesc" rows="2" maxlength="500"></textarea></div></div>` : '';
+    window.paintArt(); edUpdate();
+  };
+  const edUpdate = () => {
+    counter($('ed-name'), $('ed-name-c'), 80); counter($('ed-msg'), $('ed-msg-c'), 10000);
+    const d = $('ed-date').value;
+    $('ed-date-h').textContent = d ? 'Opens ' + new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' at 00:00 (Asia/Dhaka).' : 'It opens at midnight in your Home Time Zone.';
+    $('ed-rec-err').hidden = !(ed.tried && ed.rec === 'none');
+    $('ed-cat-err').hidden = !(ed.tried && !ed.cat);
+    $('ed-name').classList.toggle('invalid', ed.tried && !$('ed-name').value.trim());
+    $('ed-msg').classList.toggle('invalid', ed.tried && !$('ed-msg').value.trim());
+    $('ed-date').classList.toggle('invalid', ed.tried && !d);
+  };
+  const SAMPLE = "Dear Mum,\n\nHappy birthday! I wanted to write down how grateful I am for every early morning, every packed lunch and every phone call that started with \"Have you eaten?\".";
+  hooks.editor = id => {
+    if (id === undefined && ed.id !== null) return drawEd(); // back from Write with AI keeps the draft
+    if (String(ed.id) === String(id)) return;
+    const c = id === 'new' ? null : C[id];
+    Object.assign(ed, { id, cat: c?.cat || '', rec: 'none', photos: c ? (c.art ? 5 : 0) : 0, sel: 0, cover: c?.art || null, tried: false });
+    $('ed-title').textContent = c ? 'Edit capsule' : 'New capsule';
+    $('ed-name').value = c?.t || ''; $('ed-msg').value = c?.art ? SAMPLE : '';
+    const def = new Date(today); def.setDate(today.getDate() + 45);
+    $('ed-date').min = iso(new Date(today.getTime() + DAY * 1000)); $('ed-date').max = iso(new Date(today.getTime() + 3652 * DAY * 1000));
+    $('ed-date').value = c ? iso(def) : '';
+    drawCover(); drawEd();
+  };
+  $('ed-form').addEventListener('click', e => {
+    const c = e.target.closest('[data-cat]'); if (c) { ed.cat = c.dataset.cat; drawEd(); }
+    const p = e.target.closest('[data-photo]'); if (p) { ed.sel = +p.dataset.photo; drawEd(); }
+    if (e.target.closest('#add-ph')) { ed.photos = Math.min(5, ed.photos + 1); drawEd(); toast('Photo added.'); }
+    if (e.target.closest('#cv-btn')) { ed.cover = ed.cover ? ['couple', 'sunset', 'bloom', 'grad'][(['couple', 'sunset', 'bloom', 'grad'].indexOf(ed.cover) + 1) % 4] : 'couple'; drawCover(); }
+  });
+  $('ed-recs').addEventListener('change', e => { ed.rec = e.target.value; $('ed-someone').hidden = ed.rec !== 'other'; edUpdate(); });
+  ['ed-name', 'ed-msg', 'ed-date', 'ed-custom'].forEach(id => $(id).addEventListener('input', edUpdate));
+  $('ed-save').onclick = () => toast('Saved.');
+  $('ed-seal').onclick = () => {
+    ed.tried = true; edUpdate();
+    const missing = !$('ed-name').value.trim() || !ed.cat || !$('ed-msg').value.trim() || !$('ed-date').value || ed.rec === 'none';
+    if (missing) { const first = vp.querySelector('#s-editor .invalid, #s-editor .err:not([hidden])'); first?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); return; }
+    const other = ed.rec === 'other' ? $('ed-remail').value.trim().toLowerCase() : '';
+    $('sd-warn').hidden = !other; $('sd-warn').textContent = other ? `TimeCapsule won't contact ${other}. Make sure they know.` : '';
+    const close = dialog('seal-dlg');
+    $('sd-ok').onclick = () => { close(); seal(); };
+  };
+  const seal = () => {
+    const days = Math.round((new Date($('ed-date').value + 'T00:00') - today) / 864e5);
+    const item = { t: $('ed-name').value.trim(), cat: ed.cat, st: days <= 30 ? 'upcoming' : 'sealed', art: ed.cover, in: days * DAY, created: -1, role: 'created', to: ed.rec === 'self' ? 'Myself' : $('ed-rname').value };
+    let i = ed.id === 'new' ? C.push(item) - 1 : +ed.id; C[i] = item; ed.id = null;
+    const cer = $('ceremony'); cer.querySelector('.card-fly').dataset.art = item.art || 'couple';
+    cer.classList.add('on');
+    setTimeout(() => { location.hash = `#/locked/${i}`; cer.classList.remove('on'); toast('Sealed.'); }, reduce ? 50 : 1500);
+  };
+  $('ed-del').onclick = () => { const close = dialog('del-dlg'); $('dd-ok').onclick = () => { close(); if (ed.id !== 'new') C.splice(+ed.id, 1); ed.id = null; location.hash = '#/home'; toast('Draft deleted.'); }; };
+
+  // ---------- Write with AI ----------
+  const TONES = ['Emotional', 'Motivational', 'Friendly', 'Inspirational'];
+  let tone = 'Emotional', gen = 0;
+  const SUGG = ['Dear Ayaan,\n\nI still remember the late nights: you at the kitchen table, books everywhere, tea going cold. Today all of that turned into a cap, a gown and the proudest smile I have ever seen.\n\nWherever the next road takes you, home is always here.',
+    'Dear Ayaan,\n\nYou did it. Every early morning and every "just one more chapter" led to this day. I hope that when you read this you feel as proud of yourself as I feel right now.\n\nGo gently, dream loudly, and call home on Sundays.'];
+  const drawAi = () => {
+    $('tones').innerHTML = TONES.map(t => `<button type="button" class="chip" role="radio" aria-checked="${tone === t}" data-tone="${t}">${t}</button>`).join('');
+    $('ai-foot').innerHTML = gen ? `<button class="btn btn-primary btn-block" id="ai-use">Use this message</button><button class="btn btn-secondary btn-block" id="ai-gen">${TC.icon('sparkle')}Regenerate</button><a class="btn btn-text" href="#/editor">Write it myself</a>`
+      : `<button class="btn btn-primary btn-lg btn-block" id="ai-gen">${TC.icon('sparkle')}Generate message</button><a class="btn btn-text" href="#/editor">Write it myself</a>`;
+    counter($('ai-desc'), $('ai-desc-c'), 1000);
+  };
+  hooks.ai = () => { if (ed.id === null) hooks.editor('2'); drawAi(); };
+  $('s-ai').addEventListener('click', e => {
+    const t = e.target.closest('[data-tone]'); if (t) { tone = t.dataset.tone; drawAi(); }
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'ai-use') { $('ed-msg').value = SUGG[(gen - 1) % 2]; location.hash = '#/editor'; toast('Message added. It will be saved as AI-assisted.'); }
+    if (b.id === 'ai-gen') {
+      if (!$('ai-desc').value.trim()) return $('ai-desc').focus();
+      b.disabled = true;
+      $('ai-out').innerHTML = `<div class="preview"><p class="lbl">Finding the right words…</p><div class="shimmer" aria-hidden="true"><i></i><i></i><i></i></div></div>`;
+      setTimeout(() => {
+        gen++; const [first, ...rest] = SUGG[(gen - 1) % 2].split('\n');
+        $('ai-out').innerHTML = `<div class="preview reveal"><p class="lbl">Your message preview</p><p class="msg"><span class="sal">${first}</span>${rest.join('\n').trim()} <span class="heart">&#9825;</span></p></div><span class="left-today">${TC.icon('sparkle')}${20 - gen} left today</span>`;
+        drawAi();
+      }, 1200);
+    }
+  });
+  $('ai-desc').addEventListener('input', () => counter($('ai-desc'), $('ai-desc-c'), 1000));
+
+  // ---------- Notifications (type, title, date, read flag; no message content) ----------
+  const N = [
+    { type: 'Capsule sealed for you', ic: 'lock', c: 4, read: false, d: 2 },
+    { type: 'Opens tomorrow', ic: 'hourglass', c: 0, read: false, d: 1 },
+    { type: 'Capsule unlocked', ic: 'unlock', c: 7, read: false, d: 40 },
+    { type: 'Opens in 7 days', ic: 'hourglass', c: 1, read: true, d: 5 },
+    { type: 'Capsule unlocked', ic: 'unlock', c: 8, read: true, d: 265 },
+  ];
+  const unread = () => { const n = N.filter(x => !x.read).length; device.querySelectorAll('.unread-n').forEach(el => { el.textContent = n; el.hidden = !n; }); };
+  hooks.notifications = () => {
+    $('nlist').innerHTML = N.map((x, i) => `<button class="card nitem ${x.read ? '' : 'unread'} reveal" style="--i:${i}" data-n="${i}"><span class="ic">${TC.icon(x.ic)}</span>
+      <span><span class="t">${x.type}</span><b>${C[x.c]?.t || 'Untitled capsule'}</b><small>${fmt(C[x.c]?.in ?? 0, { day: 'numeric', month: 'long', year: 'numeric' })}</small></span></button>`).join('');
+    unread();
+  };
+  $('nlist').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; const x = N[+b.dataset.n]; x.read = true; unread(); location.hash = target(C[x.c], x.c); });
+  $('more').onclick = () => { $('more').hidden = true; toast('That was everything.'); };
+
+  // ---------- Profile ----------
+  const ZONES = ['Asia/Dhaka', 'Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'Asia/Tokyo', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Los_Angeles', 'Australia/Sydney'];
+  let zone = 'Asia/Dhaka', closeTz;
+  const drawTz = () => { const q = $('tz-q').value.toLowerCase(); $('tz-list').innerHTML = ZONES.filter(z => z.toLowerCase().includes(q)).map(z => `<button role="option" aria-selected="${z === zone}" data-z="${z}">${z}${z === zone ? TC.icon('check', 'style="width:18px;height:18px"') : ''}</button>`).join(''); };
+  $('pf-tz').onclick = () => { $('tz-q').value = ''; drawTz(); closeTz = dialog('tz-sheet'); };
+  $('tz-q').oninput = drawTz;
+  $('tz-list').onclick = e => { const b = e.target.closest('[data-z]'); if (!b) return; zone = b.dataset.z; $('pf-tz-v').textContent = zone; closeTz(); };
+  $('pf-name').oninput = () => counter($('pf-name'), $('pf-name-c'), 80);
+  $('pf-save').onclick = () => {
+    const n = $('pf-name').value.trim();
+    $('pf-status').style.color = n ? 'var(--success)' : 'var(--error)';
+    $('pf-status').textContent = n ? 'Saved.' : 'Enter your name.';
+    if (n) { $('pf-name-h').textContent = n; device.querySelectorAll('.avatar').forEach(a => a.textContent = n[0].toUpperCase()); toast('Saved.'); }
+  };
+  $('pf-photo').onclick = () => toast('Prototype: the file chooser opens here.');
+  let closePw;
+  $('pf-pw').onclick = () => { $('f-pw').reset(); ferr('pw-new', ''); closePw = dialog('pw-dlg'); };
+  $('f-pw').onsubmit = e => {
+    e.preventDefault();
+    const ok = strong($('pw-new').value); ferr('pw-new', ok ? '' : 'Use at least 8 characters, with a letter and a number.');
+    if (ok && $('pw-cur').value) { closePw(); $('pf-status').style.color = 'var(--success)'; $('pf-status').textContent = 'Password changed.'; toast('Password changed.'); }
+  };
+  hooks.profile = () => { $('pf-status').textContent = ''; };
+
+  // ---------- Locked ----------
+  let lkTimer;
+  hooks.locked = id => {
+    const c = C[id] || C[5];
+    const end = now + c.in * 1000;
+    $('lk-t').textContent = c.t;
+    $('lk-when').textContent = 'Opens on ' + new Date(end).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + ', 00:00';
+    $('lk-who-l').textContent = c.role === 'received' ? 'From' : 'For';
+    $('lk-who').textContent = c.role === 'received' ? c.from : c.to;
+    $('lk-date').textContent = new Date(end).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ', Asia/Dhaka';
+    $('lk-cat').textContent = c.label || c.cat;
+    const pad = n => String(n).padStart(2, '0');
+    const set = (el, v) => { if (el.textContent !== v) { el.textContent = v; el.classList.remove('tick-anim'); el.offsetWidth; el.classList.add('tick-anim'); } };
+    const tick = () => { const s = Math.max(0, Math.floor((end - Date.now()) / 1000)); set($('td'), String(Math.floor(s / 86400))); set($('th'), pad(Math.floor(s / 3600) % 24)); set($('tm'), pad(Math.floor(s / 60) % 60)); };
+    clearInterval(lkTimer); tick(); lkTimer = setInterval(tick, 1000);
+    $('lk-sr').textContent = 'Opens in ' + TC.countdownText(end - Date.now());
+  };
+
+  // ---------- Unlocked: night-to-dawn on first open, then the letter (C-16) ----------
+  const opened = new Set();
+  hooks.unlocked = id => {
+    const c = C[id] || C[8];
+    $('ul-meta').textContent = `${c.t} · opened ${fmt(c.in, { day: 'numeric', month: 'long', year: 'numeric' })}`;
+    $('ul-t').textContent = c.role === 'received' ? 'Dear Prova,' : 'Dear Future Me,';
+    $('ul-msg').innerHTML = (c.msg || 'Some days are worth keeping forever. This was one of them.\n\nI hope you smile when you read this.') + (c.from ? `\n\nWith love, ${c.from}` : '') + ' <span class="heart">&#9825;</span>';
+    $('gallery').innerHTML = ['sunset', 'mountains', 'bloom', 'beach', 'couple', 'letter'].map((a, i) => `<button data-g="${a}" aria-label="Photo ${i + 1}"><div data-art="${a}"></div></button>`).join('');
+    window.paintArt();
+    const s = $('s-unlocked');
+    s.classList.remove('unlock-in');
+    if (!opened.has(id) && !reduce) { opened.add(id); s.offsetWidth; s.classList.add('unlock-in'); const d = $('dawn'); d.classList.remove('play'); d.offsetWidth; d.classList.add('play'); }
+  };
+  $('ul-explore').onclick = e => { e.preventDefault(); $('ul-photos').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); };
+  $('gallery').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; $('lb-art').innerHTML = `<div data-art="${b.dataset.g}"></div>`; $('lb-cap').textContent = 'A little piece of today.'; window.paintArt(); dialog('lightbox'); };
+
+  // ---------- Start: splash first, then Landing (or the screen in the URL) ----------
+  unread();
+  if (!location.hash || location.hash === '#/splash') { history.replaceState(null, '', '#/welcome'); playSplash(); }
+  show();
+</script>
+</body>
+</html>

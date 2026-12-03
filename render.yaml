@@ -1,0 +1,45 @@
+# Render Blueprint (ADR-0016). Secrets marked `sync: false` are typed into the Render dashboard, never committed.
+services:
+  - type: web
+    name: timecapsule
+    runtime: docker
+    plan: free # sleeps after 15 min idle: first request ~30-60 s, jobs run only while awake
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      # Supabase session pooler (port 5432) with TLS, ADR-0012:
+      # postgresql://postgres.<ref>:<password>@aws-…pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=/etc/secrets/supabase-ca.crt
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # https://<this service>.onrender.com — verify and reset links open the app here
+      - key: APP_URL
+        sync: false
+      # Gmail: smtps://<you>@gmail.com:<app password without spaces>@smtp.gmail.com:465
+      - key: SMTP_URL
+        sync: false
+      # TimeCapsule <you@gmail.com> — Gmail only sends as your own address
+      - key: MAIL_FROM
+        sync: false
+      # Photos. Supabase Storage (free, no card): bucket name, its S3 endpoint and region, and S3 access keys.
+      # (Cloudflare R2 instead: leave S3_ENDPOINT/S3_REGION empty and set R2_ACCOUNT_ID.)
+      - key: R2_BUCKET
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: RATE_LIMIT
+        value: "10"
+      - key: JOBS_ENABLED
+        value: "true"
+      # Optional: empty = sample text marked "not written by AI"
+      - key: OPENAI_API_KEY
+        sync: false

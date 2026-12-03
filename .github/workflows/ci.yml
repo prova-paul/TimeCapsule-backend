@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: timecapsule_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/timecapsule_test
+      CREATE_SUPABASE_ROLES: "1" # proves the ADR-0012 lockdown migration still works if Supabase is chosen later
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Integration tests (real Postgres)
+        run: npm test
+
+      - name: openapi.json is up to date
+        run: |
+          npm run openapi
+          git diff --exit-code openapi.json || { echo "Run 'npm run openapi' and commit openapi.json"; exit 1; }

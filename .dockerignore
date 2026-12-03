@@ -1,0 +1,8 @@
+.git
+**/node_modules
+**/.env
+**/.dart_tool
+**/build
+dist
+.local-files
+supabase-ca.crt

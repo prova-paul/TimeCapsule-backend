@@ -1,6 +1,6 @@
 # Backend (NestJS)
 
-> Requirements: `../docs/implementation-spec.md` (apply TPRD §0 to any Supabase wording). Vocabulary: `../GLOSSARY.md`. Decisions: ADR-0006 – ADR-0013.
+> Requirements: `docs/implementation-spec.md` (apply TPRD §0 to any Supabase wording). Vocabulary: `GLOSSARY.md`. Decisions: ADR-0006 – ADR-0013.
 
 ## Architecture
 
@@ -18,7 +18,7 @@
 - **Errors** (ADR-0010): one global filter returns `{ "error": { "code", "message", "details"? } }` with the listed codes.
 - **API**: REST, camelCase JSON; `openapi.json` generated from the code and committed; CI fails if it is out of date.
 - **Secrets** (env only, never in the client): database URL, JWT secret, R2 keys, OpenAI key, SMTP, Sentry DSN.
-- **Hosting** (ADR-0016): one Render service from the repo-root `Dockerfile` (`render.yaml`); with `WEB_DIR` set it serves the web build at `/` and moves every route under `/api` (cookie path `/api/auth`); migrations run at container start; database on Supabase (ADR-0012). Local development: everything on localhost (ADR-0013). Local PostgreSQL, Mailpit for email, `LocalFileStorage` (disk + signed `/local-files/:key` URLs) unless `R2_BUCKET` is set, and `LocalSampleGenerator` unless `OPENAI_API_KEY` is set. Migrations must run on plain PostgreSQL. Later: Render for the API and Supabase as database only (ADR-0012: session pooler on 5432, `sslmode=verify-full`, Data API off; the `0001` lockdown migration is a no-op without Supabase's roles). Tests never touch Supabase.
+- **Hosting** (ADR-0016): one Render service from this repo's `Dockerfile` (`render.yaml`; it clones TimeCapsule-frontend for the web build); with `WEB_DIR` set it serves the web build at `/` and moves every route under `/api` (cookie path `/api/auth`); migrations run at container start; database on Supabase (ADR-0012). Local development: everything on localhost (ADR-0013). Local PostgreSQL, Mailpit for email, `LocalFileStorage` (disk + signed `/local-files/:key` URLs) unless `R2_BUCKET` is set, and `LocalSampleGenerator` unless `OPENAI_API_KEY` is set. Migrations must run on plain PostgreSQL. Later: Render for the API and Supabase as database only (ADR-0012: session pooler on 5432, `sslmode=verify-full`, Data API off; the `0001` lockdown migration is a no-op without Supabase's roles). Tests never touch Supabase.
 
 ## Commands
 
@@ -49,3 +49,21 @@ Errors: throw `ApiError(status, code, message, details?)` from `src/common/api-e
 5. After each part, update `progress.md`: what was built, which tests were added, pass/fail, blockers.
 
 Test types, used only when the ticket needs them: integration tests through the HTTP API against a real test database (access rules, sealing, jobs); unit tests for pure logic only (e.g. Unlock Moment math). External services (OpenAI, email, file storage) are faked at their boundary.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues for `prova-paul/TimeCapsule`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at repo root (same copy in both repos: change it in both). See `docs/agents/domain.md`.
+
+## Other repo
+
+The frontend lives in `prova-paul/TimeCapsule-frontend`. Clone both side by side as `backend/` and `frontend/` so paths in docs match.
