@@ -35,11 +35,14 @@ In the same Supabase project:
 
 The code must be on GitHub first (the branch Render deploys from).
 
-1. Sign up at render.com **with GitHub** and allow it to see `TimeCapsule`.
+1. Sign up at render.com **with GitHub** and allow it to see `TimeCapsule-backend` (`render.yaml` and the `Dockerfile` live there; the Dockerfile clones `TimeCapsule-frontend`, which must stay public).
 2. **New → Blueprint** → pick the repository and branch. Render reads `render.yaml` and shows one service, `timecapsule`.
 3. Fill in the empty values: DATABASE_URL, SMTP_URL, MAIL_FROM, R2_BUCKET, S3_ENDPOINT, S3_REGION, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (leave R2_ACCOUNT_ID empty). Leave OPENAI_API_KEY empty unless you have one. For **APP_URL** use the service address Render shows, e.g. `https://timecapsule.onrender.com` (you can set it after the first deploy).
 4. Service → **Environment → Secret Files → Add**: name `supabase-ca.crt`, paste the certificate file's content.
 5. **Deploy**. The first build takes 10–20 minutes (it builds the Flutter web app). The log ends with the API starting.
+6. A push to `TimeCapsule-backend` deploys on its own. A push to `TimeCapsule-frontend` needs a hook: service → **Settings → Deploy Hook** → copy the URL, then in `TimeCapsule-frontend` on GitHub: **Settings → Secrets and variables → Actions → New repository secret**, name `RENDER_DEPLOY_HOOK_URL`, paste the URL. After that, every green CI run on its `main` redeploys.
+
+Moving an existing service from the old `TimeCapsule` repo: service → **Settings → Build & Deploy → Repository** → pick `TimeCapsule-backend`, branch `main`, Dockerfile path `./Dockerfile`. Environment values and the secret file stay. Then do step 6.
 
 ## 5. Check it
 
