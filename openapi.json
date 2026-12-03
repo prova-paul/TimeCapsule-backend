@@ -1494,13 +1494,22 @@
             "type": "object",
             "nullable": true,
             "description": "The Owner's name on a received Capsule; null on my own"
+          },
+          "readyToOpen": {
+            "type": "boolean",
+            "description": "Unlocked, I am its Recipient, and I have not opened it yet"
+          },
+          "sealedAt": {
+            "type": "object",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "createdAt",
           "role",
-          "displayStatus"
+          "displayStatus",
+          "readyToOpen"
         ]
       },
       "TimelineCounts": {
