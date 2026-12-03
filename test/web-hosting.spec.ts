@@ -17,7 +17,8 @@ describe('Web app and API on one origin (WEB_DIR set)', () => {
     const web = mkdtempSync(join(tmpdir(), 'web-'));
     writeFileSync(join(web, 'index.html'), '<!doctype html><title>TimeCapsule</title>');
     writeFileSync(join(web, 'main.dart.js'), 'console.log(1)');
-    copyFileSync(new URL('../../frontend/web/_headers', import.meta.url), join(web, '_headers')); // what the web build ships
+    // Copy of TimeCapsule-frontend's web/_headers (separate repo now); update it when that file changes.
+    copyFileSync(new URL('./fixtures/_headers', import.meta.url), join(web, '_headers'));
     process.env.WEB_DIR = web;
     process.env.R2_ACCOUNT_ID = 'acc';
     process.env.R2_BUCKET = 'tc';
