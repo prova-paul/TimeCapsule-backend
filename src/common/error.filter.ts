@@ -59,8 +59,13 @@ export class ErrorFilter implements ExceptionFilter {
     }
 
     // Log the stack without its message line: messages may hold user content (BR-04).
+    // A Postgres SQLSTATE (e.g. 42703) says what failed without user content.
+    let sqlState = '';
+    for (let e = exception as { code?: unknown; cause?: unknown } | undefined; e && !sqlState; e = e.cause as typeof e) {
+      if (typeof e.code === 'string' && /^[0-9A-Z]{5}$/.test(e.code)) sqlState = ` SQLSTATE ${e.code}`;
+    }
     const err = exception instanceof Error ? exception : new Error(String(exception));
-    this.logger.error(`${err.name}\n${err.stack?.split('\n').slice(1).join('\n') ?? ''}`);
+    this.logger.error(`${err.name}${sqlState}\n${err.stack?.split('\n').slice(1).join('\n') ?? ''}`);
     Sentry.captureException(err);
     res.status(500).json({ error: { code: 'INTERNAL', message: 'Something went wrong' } });
   }

@@ -1,5 +1,5 @@
-import { Controller, Get, INestApplication, Module } from '@nestjs/common';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Controller, Get, INestApplication, Logger, Module } from '@nestjs/common';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { createApp } from '../src/app.js';
@@ -13,6 +13,11 @@ class ThrowingController {
   @Get('crash')
   crash() {
     throw new Error('secret internal detail');
+  }
+
+  @Get('db-crash')
+  dbCrash() {
+    throw new Error('Failed query: select secret', { cause: Object.assign(new Error('column "x" does not exist'), { code: '42703' }) });
   }
 
   @Get('api-error')
@@ -52,6 +57,16 @@ describe('API skeleton', () => {
     expect(res.status).toBe(500);
     expect(res.body.error.code).toBe('INTERNAL');
     expect(JSON.stringify(res.body)).not.toContain('secret internal detail');
+  });
+
+  it('a database error logs its SQLSTATE code, never its message', async () => {
+    const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    const res = await request(app.getHttpServer()).get('/test-errors/db-crash');
+    const line = String(log.mock.calls[0]?.[0]);
+    log.mockRestore();
+    expect(res.status).toBe(500);
+    expect(line).toContain('SQLSTATE 42703');
+    expect(line).not.toContain('does not exist');
   });
 
   it('ApiError keeps its code and details', async () => {
