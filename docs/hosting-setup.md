@@ -39,10 +39,11 @@ The code must be on GitHub first (the branch Render deploys from).
 2. **New → Blueprint** → pick the repository and branch. Render reads `render.yaml` and shows one service, `timecapsule`.
 3. Fill in the empty values: DATABASE_URL, SMTP_URL, MAIL_FROM, R2_BUCKET, S3_ENDPOINT, S3_REGION, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (leave R2_ACCOUNT_ID empty). Leave OPENAI_API_KEY empty unless you have one. For **APP_URL** use the service address Render shows, e.g. `https://timecapsule.onrender.com` (you can set it after the first deploy).
 4. Service → **Environment → Secret Files → Add**: name `supabase-ca.crt`, paste the certificate file's content.
-5. **Deploy**. The first build takes 10–20 minutes (it builds the Flutter web app). The log ends with the API starting.
-6. A push to `TimeCapsule-backend` deploys on its own. A push to `TimeCapsule-frontend` needs a hook: service → **Settings → Deploy Hook** → copy the URL, then in `TimeCapsule-frontend` on GitHub: **Settings → Secrets and variables → Actions → New repository secret**, name `RENDER_DEPLOY_HOOK_URL`, paste the URL. After that, every green CI run on its `main` redeploys.
+5. **Phone push (Android, ADR-0019)**: Firebase console → project `timecapsule-dc9e1` → **Project settings → Service accounts → Generate new private key**. Add it as another secret file named `firebase-admin.json` (paste the whole file), then add the environment value `GOOGLE_APPLICATION_CREDENTIALS` = `/etc/secrets/firebase-admin.json`. Without it everything works except phone pushes.
+6. **Deploy**. The first build takes 10–20 minutes (it builds the Flutter web app). The log ends with the API starting.
+7. A push to `TimeCapsule-backend` deploys on its own. A push to `TimeCapsule-frontend` needs a hook: service → **Settings → Deploy Hook** → copy the URL, then in `TimeCapsule-frontend` on GitHub: **Settings → Secrets and variables → Actions → New repository secret**, name `RENDER_DEPLOY_HOOK_URL`, paste the URL. After that, every green CI run on its `main` redeploys.
 
-Moving an existing service from the old `TimeCapsule` repo: service → **Settings → Build & Deploy → Repository** → pick `TimeCapsule-backend`, branch `main`, Dockerfile path `./Dockerfile`. Environment values and the secret file stay. Then do step 6.
+Moving an existing service from the old `TimeCapsule` repo: service → **Settings → Build & Deploy → Repository** → pick `TimeCapsule-backend`, branch `main`, Dockerfile path `./Dockerfile`. Environment values and the secret file stay. Then do step 7.
 
 ## 5. Check it
 
@@ -53,6 +54,6 @@ Moving an existing service from the old `TimeCapsule` repo: service → **Settin
 
 ## Good to know (free plans)
 
-- After 15 minutes without visitors the service sleeps; the next visit waits 30–60 s. Scheduled jobs (unlock notifications, reminders) run late while it sleeps, not lost. The paid Starter plan ($7/month) keeps it awake.
+- After 15 minutes without visitors the service sleeps; the next visit waits 30–60 s. Scheduled jobs (unlock notifications, reminders, phone pushes) run late while it sleeps, not lost. The paid Starter plan ($7/month) keeps it awake.
 - A free Supabase project pauses after about a week without use: open the Supabase dashboard and **Resume** it.
 - Gmail sends about 500 emails a day, from your own address.

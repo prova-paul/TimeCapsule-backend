@@ -50,3 +50,9 @@
 
 ## Opening Time (ADR-0017, 2 Dec 2026)
 - `capsules.opening_time` (migration 0011, null = midnight); Draft `openingTime` (HH:MM, validated); seal accepts any future moment up to 10 years; `unlock_at` = date + time in the Home Time Zone; timeline returns `openingTime`. Tests: 4 added/changed in `seal.spec.ts` (seen failing first; the past-time rule proven by breaking it); suite 178 passed; `openapi.json` regenerated.
+
+## Android push through Firebase (ADR-0019, 6 Dec 2026)
+- `device_tokens` + `notifications.pushed_at` (migration 0012; old rows marked pushed). `POST /notifications/devices {token}`, `DELETE /notifications/devices/:token`. `send-pushes` job every minute: `sealed`, `reminder_7d`, `reminder_1d` go to the person's phones (title and date only); `unlocked` is marked but not pushed (ADR-0018 alerts on the phone). Dead tokens are deleted. `PushSender` port, `FirebasePushSender` (firebase-admin; off without `GOOGLE_APPLICATION_CREDENTIALS`).
+- Tests: 5 added in `test/push.spec.ts` (pushed once with no content, reminders yes / unlocked no (proved by removing the filter once), token moves to the last account and removal stops pushes, dead tokens forgotten, empty token 400); notifications column list now has `pushed_at`. Suite: 186 pass, 1 skipped.
+- Checked on the realme phone against the local API: token registered, a test `reminder_1d` reached the phone within a minute.
+- Render: needs the `firebase-admin.json` secret file and `GOOGLE_APPLICATION_CREDENTIALS` (docs/hosting-setup.md step 5).

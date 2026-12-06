@@ -43,6 +43,9 @@ services:
         value: "10"
       - key: JOBS_ENABLED
         value: "true"
+      # Android push (ADR-0019): /etc/secrets/firebase-admin.json, the Firebase service account added as a Secret File. Empty = no pushes.
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        sync: false
       # Optional: empty = sample text marked "not written by AI"
       - key: OPENAI_API_KEY
         sync: false

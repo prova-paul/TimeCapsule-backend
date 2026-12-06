@@ -5,6 +5,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.js';
 import { MailSender } from '../src/auth/domain/mail-sender.js';
 import { FileStorage } from '../src/common/storage/file-storage.js';
+import { PushSender, type Push } from '../src/notifications/domain/push-sender.js';
 import { AiTimeoutError, MessageGenerator, type GenerationInput } from '../src/ai/domain/message-generator.js';
 
 /** Captures account emails instead of sending them (fake at the boundary). */
@@ -54,10 +55,21 @@ export class FakeGenerator extends MessageGenerator {
   }
 }
 
+/** Records pushes instead of calling Firebase; [dead] tokens are reported back as unregistered. */
+export class FakePush extends PushSender {
+  sent: (Push & { tokens: string[] })[] = [];
+  dead: string[] = [];
+  async send(tokens: string[], push: Push) {
+    this.sent.push({ tokens, ...push });
+    return tokens.filter((t) => this.dead.includes(t));
+  }
+}
+
 export async function buildApp<S extends FileStorage = FakeStorage>(opts: { storage?: S } = {}) {
   const mail = new FakeMail();
   const storage = (opts.storage ?? new FakeStorage()) as S;
   const generator = new FakeGenerator();
+  const push = new FakePush();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(MailSender)
     .useValue(mail)
@@ -65,10 +77,12 @@ export async function buildApp<S extends FileStorage = FakeStorage>(opts: { stor
     .useValue(storage)
     .overrideProvider(MessageGenerator)
     .useValue(generator)
+    .overrideProvider(PushSender)
+    .useValue(push)
     .compile();
   const app = configureApp(moduleRef.createNestApplication());
   await app.init();
-  return { app, mail, storage, generator };
+  return { app, mail, storage, generator, push };
 }
 
 /** Signs up, verifies and logs in; returns a request helper that carries the access token. */

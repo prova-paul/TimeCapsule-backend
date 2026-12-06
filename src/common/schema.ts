@@ -194,6 +194,8 @@ export const notifications = pgTable(
     capsuleId: uuid('capsule_id').notNull().references(() => capsules.id, { onDelete: 'cascade' }),
     type: notificationType('type').notNull(),
     readAt: timestamp('read_at', { withTimezone: true }),
+    /** Set once the job has handled it (pushed or skipped), ADR-0019. */
+    pushedAt: timestamp('pushed_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -202,3 +204,10 @@ export const notifications = pgTable(
     index('notifications_capsule_id_type_idx').on(t.capsuleId, t.type),
   ],
 );
+
+/** Firebase Cloud Messaging tokens of signed-in Android phones (ADR-0019). A token belongs to one account at a time. */
+export const deviceTokens = pgTable('device_tokens', {
+  token: text('token').primaryKey(),
+  userId: uuid('user_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+});

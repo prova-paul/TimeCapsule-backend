@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { DB, type Database } from '../../common/database.js';
-import { capsules, notifications } from '../../common/schema.js';
+import { capsules, deviceTokens, notifications } from '../../common/schema.js';
 
 export const PAGE_SIZE = 20; // G-5
 
@@ -50,5 +50,14 @@ export class NotificationRepository {
       .where(and(eq(notifications.id, id), eq(notifications.userId, userId)))
       .returning({ id: notifications.id });
     return rows.length > 0;
+  }
+
+  /** The phone now belongs to [userId]: whoever signed in last gets its pushes (ADR-0019). */
+  async addDevice(userId: string, token: string) {
+    await this.db.insert(deviceTokens).values({ userId, token }).onConflictDoUpdate({ target: deviceTokens.token, set: { userId } });
+  }
+
+  async removeDevice(userId: string, token: string) {
+    await this.db.delete(deviceTokens).where(and(eq(deviceTokens.token, token), eq(deviceTokens.userId, userId)));
   }
 }

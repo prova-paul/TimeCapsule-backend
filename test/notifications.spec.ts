@@ -83,7 +83,7 @@ describe('Bell, list and read state; no content', () => {
     expect(Object.keys(body.items[0]).sort()).toEqual(['capsuleId', 'createdAt', 'id', 'openingDate', 'read', 'title', 'type']);
     expect(body.items[0]).toMatchObject({ type: 'sealed', title: 'Graduation', capsuleId: id, read: false });
     const cols = await query<{ column_name: string }>(`select column_name from information_schema.columns where table_name = 'notifications'`);
-    expect(cols.map((c) => c.column_name).sort()).toEqual(['capsule_id', 'created_at', 'id', 'read_at', 'type', 'user_id']);
+    expect(cols.map((c) => c.column_name).sort()).toEqual(['capsule_id', 'created_at', 'id', 'pushed_at', 'read_at', 'type', 'user_id']);
   });
 
   it('Tap unread item: marked read and the count drops; others cannot mark it', async () => {

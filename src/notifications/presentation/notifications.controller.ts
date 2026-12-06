@@ -1,4 +1,5 @@
-import { Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
+import { IsString, Length } from 'class-validator';
 import { ApiNoContentResponse, ApiOkResponse, ApiProperty, ApiPropertyOptional, ApiQuery } from '@nestjs/swagger';
 import { ApiError } from '../../common/api-error.js';
 import type { AuthedRequest } from '../../common/auth.guard.js';
@@ -21,6 +22,13 @@ export class NotificationPage {
 
 export class UnreadCount {
   @ApiProperty() count!: number;
+}
+
+export class DeviceDto {
+  @ApiProperty({ description: 'Firebase Cloud Messaging token of this phone' })
+  @IsString()
+  @Length(1, 4096)
+  token!: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -55,5 +63,21 @@ export class NotificationsController {
   @ApiNoContentResponse()
   async read(@Req() req: AuthedRequest, @Param('id') id: string) {
     if (!UUID.test(id) || !(await this.notifications.markRead(req.userId, id))) throw new ApiError(404, 'NOT_FOUND', 'Notification not found');
+  }
+
+  /** Android app after sign-in: pushes for this account go to this phone (ADR-0019). */
+  @Post('devices')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  async addDevice(@Req() req: AuthedRequest, @Body() dto: DeviceDto) {
+    await this.notifications.addDevice(req.userId, dto.token);
+  }
+
+  /** Before log out: this phone stops getting this account's pushes. */
+  @Delete('devices/:token')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  async removeDevice(@Req() req: AuthedRequest, @Param('token') token: string) {
+    await this.notifications.removeDevice(req.userId, token);
   }
 }
